@@ -6,7 +6,7 @@ A página mostra o caminho do início ao fim: créditos concluídos, cada etapa 
 
 ## Como incluir
 
-No app, abra **Módulos › Meus módulos**, cole `diegofornalha/meu-bot-byupathway`, importe e ligue. O repositório é privado: o git do computador precisa ter acesso a ele.
+No app, abra **Módulos › Meus módulos**, cole `meu-bot-modulos/meu-bot-byupathway`, importe e ligue. O repositório é privado: o git do computador precisa ter acesso a ele.
 
 ## Como funciona
 
