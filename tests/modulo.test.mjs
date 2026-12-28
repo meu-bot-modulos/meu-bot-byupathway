@@ -1,5 +1,44 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import { resumo } from '../byupathway/dados.mjs';
 const R = fileURLToPath(new URL('..', import.meta.url)), l = f => fs.readFileSync(path.join(R, f), 'utf8'), P = 18895;
+
+const mat = (codigo, creditos, ganhos, nota = '') => ({ codigo, nome: codigo, creditos, ganhos, nota, periodo: '' });
+const PORTAL = {
+  tipo: 'portal', programa: 'PathwayConnect', total: 11, concluidosNoPortal: 8,
+  grupos: [{ nome: 'Program Specific Courses', necessarios: 7, concluidos: 6 }, { nome: 'PathwayConnect Religion', necessarios: 2, concluidos: 2 }, { nome: 'Introductory Certificate Course', necessarios: 2, concluidos: 0 }],
+  materias: [mat('PC101', 3, 3, 'B'), mat('PC101', 3, 3, 'A'), mat('PC102', 3, 0), mat('PC103', 1, 0)], eletivas: [mat('REL250A', 1, 1), mat('REL250B', 1, 1)],
+};
+
+test('matéria refeita conta uma vez só, e o caminho vai do feito ao que falta', () => {
+  const r = resumo({ portal: PORTAL }), fase = r.progresso.fases[0];
+  assert.equal(r.progresso.concluidos, 5); assert.deepEqual(r.progresso.portal, { mostra: 8, certo: 5 }); assert.equal(fase.estado, 'agora'); assert.equal(r.progresso.fases.length, 4);
+  assert.deepEqual(fase.materias.map(e => [e.codigo, e.estado, e.concluidos]), [['PC101', 'feita', 3], ['REL250A, REL250B', 'feita', 2], ['PC102', 'falta', 0], ['PC103', 'falta', 0], ['', 'falta', 0]]);
+  assert.equal(fase.materias[0].nota, 'A', 'vale a última nota'); assert.equal(r.proxima.codigo, 'PC102');
+  assert.equal(fase.materias.reduce((s, e) => s + e.concluidos, 0), r.progresso.concluidos, 'a soma das etapas é o total');
+});
+test('sem matéria refeita, ou com o portal contando certo, o número do portal fica', () => {
+  const certo = { ...PORTAL, concluidosNoPortal: 5, grupos: [{ ...PORTAL.grupos[0], concluidos: 3 }, ...PORTAL.grupos.slice(1)] };
+  for (const p of [certo, { ...certo, materias: PORTAL.materias.slice(1) }]) { const r = resumo({ portal: p }).progresso; assert.equal(r.concluidos, 5); assert.equal(r.portal, null); }
+});
+test('matéria em andamento: prazos e atraso; a do bloco passado não aparece', () => {
+  const c = (codigo, inicio, fim, tarefas = []) => ({ nome: codigo, codigo, inicio, fim, feitas: 1, atividades: 2, nota: 90, conceito: 'A', tarefas });
+  const r = resumo({ portal: PORTAL, canvas: { cursos: [c('PC101', '2026-01-01T00:00:00Z', '2026-02-01T00:00:00Z'), c('PC102', '2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z', [{ nome: 'a', prazo: '2026-03-05T00:00:00Z' }, { nome: 'b', prazo: '2026-03-20T00:00:00Z' }])] } }, Date.parse('2026-03-10T00:00:00Z'));
+  assert.deepEqual(r.agora.map(x => x.codigo), ['PC102']); assert.deepEqual(r.agora[0].tarefas.map(t => t.atrasada), [true, false]);
+  assert.equal(r.progresso.fases[0].materias.find(e => e.codigo === 'PC102').estado, 'agora'); assert.equal(r.proxima.codigo, 'PC103');
+});
+
+test('com o plano do curso: vai até o bacharelado, e a matéria adiantada entra na fase dela', () => {
+  const canvas = { cursos: [{ nome: 'x', codigo: 'REL275A-PT', inicio: '2026-01-01T00:00:00Z', fim: '2026-02-01T00:00:00Z', feitas: 1, atividades: 1, nota: 100, conceito: 'Pass', tarefas: [] }, { nome: 'y', codigo: 'REL275B-PT', inicio: '2026-01-01T00:00:00Z', fim: '2026-02-01T00:00:00Z', feitas: 0, atividades: 1, nota: 10, conceito: 'Fail', tarefas: [] }] };
+  const { progresso: p, proxima } = resumo({ portal: PORTAL, canvas, plano: 'desenvolvimento-de-software' }, Date.parse('2026-06-01T00:00:00Z'));
+  assert.equal(p.fases.length, 6); assert.equal(p.total, 93); assert.equal(p.concluidos, 6); assert.equal(proxima.codigo, 'PC102');
+  assert.equal(p.fases[0].materias.at(-1).codigo, 'CSEPC110'); assert.equal(p.fases[1].concluidos, 1); assert.equal(p.fases[1].estado, 'falta');
+  assert.equal(p.fases.flatMap(f => f.materias).length > 40, true);
+});
+test('já no certificado: o PathwayConnect conta como feito e a fase de agora é a do certificado', () => {
+  const portal = { ...PORTAL, programa: 'Programação de Computadores e Web', total: 12, concluidosNoPortal: 2, grupos: [], materias: [mat('CSE111-PT', 2, 2, 'A'), mat('WDD130-PT', 2, 0)], eletivas: [] };
+  const { fases } = resumo({ portal, plano: 'desenvolvimento-de-software' }).progresso;
+  assert.deepEqual(fases.slice(0, 3).map(f => [f.estado, f.concluidos]), [['feita', 11], ['agora', 2], ['falta', 0]]);
+});
 
 test('id, porta e versão batem entre os arquivos', () => {
   const m = JSON.parse(l('modulos.json')).modulos[0];
@@ -9,17 +48,21 @@ test('id, porta e versão batem entre os arquivos', () => {
   assert.equal(JSON.parse(l('package.json')).version, m.versao);
 });
 
-test('liga, protege as rotas, anota o acesso e desliga sem apagar os dados', async t => {
+test('liga, protege as rotas, guarda a leitura e desliga sem apagar os dados', async t => {
   const b = fs.mkdtempSync(path.join(os.tmpdir(), 'byup-')), dir = path.join(b, 'mod'); fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, 'pagina.token'), 'tok-de-teste\n'); fs.writeFileSync(path.join(dir, 'opcoes.json'), JSON.stringify({ EMAIL: 'aluno@exemplo.test' }));
+  fs.writeFileSync(path.join(dir, 'pagina.token'), 'tok-de-teste\n');
   const env = { ...process.env, MODULO_DIR: dir, MODULO_PAGINA_TOKEN: path.join(dir, 'pagina.token'), MODULO_OPCOES: path.join(dir, 'opcoes.json'), PORTA_DE_TESTE: String(P), BYUPATHWAY_DIR: path.join(b, 'dados') };
-  const sh = f => spawnSync('sh', [path.join(R, 'byupathway', f)], { env, encoding: 'utf8' }), cli = (...a) => spawnSync(process.execPath, [path.join(R, 'byupathway/cli.mjs'), ...a], { env, encoding: 'utf8' });
+  const sh = f => spawnSync('sh', [path.join(R, 'byupathway', f)], { env, encoding: 'utf8' }), cli = (input, ...a) => spawnSync(process.execPath, [path.join(R, 'byupathway/cli.mjs'), ...a], { env, encoding: 'utf8', input });
   t.after(() => { sh('desinstalar.sh'); fs.rmSync(b, { recursive: true, force: true }); });
   const i = sh('instalar.sh'); assert.equal(i.status, 0, i.stdout + i.stderr); assert.match(sh('testar.sh').stdout, /teste=ok/);
   const u = `http://127.0.0.1:${P}`, ck = { cookie: 'modulo=tok-de-teste' }, st = async (rota, o) => (await fetch(u + rota, o)).status, estado = async () => (await fetch(`${u}/api/estado`, { headers: ck })).json();
   assert.equal(await st('/'), 403); assert.equal(await st('/api/estado'), 403); assert.equal(await st('/', { headers: ck }), 200); assert.equal(await st('/..%2fserver.mjs', { headers: ck }), 404); assert.equal(await st('/api/estado', { method: 'POST', headers: ck }), 405);
   assert.equal(await st('/?token=tok-de-teste', { redirect: 'manual' }), 303);
-  assert.deepEqual(await estado(), { acesso: null, email: 'aluno@exemplo.test' });
-  assert.equal(cli('acesso', 'talvez').status, 1); assert.equal(cli('acesso', 'entrou').status, 0); assert.equal((await estado()).acesso.situacao, 'entrou');
+  assert.deepEqual(await estado(), { progresso: null });
+  for (const ruim of ['', 'nada', '{}', '{"tipo":"constructor"}', '{"erro":"sem login"}', '{"tipo":"portal"}']) assert.equal(cli(ruim, 'guardar').status, 1, ruim);
+  assert.deepEqual(await estado(), { progresso: null }, 'leitura ruim não estraga o que está guardado');
+  assert.equal(cli(JSON.stringify({ resultado: JSON.stringify({ ...PORTAL, nomeDoAluno: 'Fulano' }) }), 'guardar').status, 0);
+  assert.equal((await estado()).progresso.concluidos, 5); assert.ok(!fs.readFileSync(path.join(b, 'dados/estado.json'), 'utf8').includes('Fulano'), 'só guarda os campos do progresso');
+  assert.equal(cli('', 'plano', '../x').status, 1); assert.equal(cli('', 'plano', 'desenvolvimento-de-software').status, 0); assert.equal((await estado()).progresso.fases.length, 6);
   assert.match(sh('desinstalar.sh').stdout, /parado/); await assert.rejects(fetch(u)); assert.ok(fs.existsSync(path.join(b, 'dados/estado.json')));
 });

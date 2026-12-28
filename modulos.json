@@ -1,25 +1,40 @@
 {
   "produto": "meu-bot-byupathway",
-  "modulos": [{
-    "id": "byupathway",
-    "rotulo": "BYU-Pathway",
-    "descricao": "Para estudantes da BYU-Pathway ficarem em dia com a faculdade. Nesta primeira versão, o módulo guarda se a sua conta já entrou no Navegador.",
-    "versao": "0.0.0",
-    "pasta": "byupathway",
-    "instalar": "instalar.sh",
-    "desinstalar": "desinstalar.sh",
-    "testar": "testar.sh",
-    "categoria": "Produtividade",
-    "exemplos": ["Confira se a minha conta da BYU-Pathway está aberta no Navegador."],
-    "opcoes": [
-      { "chave": "EMAIL", "rotulo": "E-mail da BYU-Pathway", "tipo": "texto", "padrao": "", "ajuda": "O e-mail de estudante, para o agente saber qual conta conferir. A senha nunca é pedida aqui." }
-    ],
-    "pagina": { "rotulo": "BYU-Pathway", "porta": 8895, "caminho": "/" },
-    "guia": {
-      "paraQue": "Ajudar o estudante a ficar em dia e engajado na BYU-Pathway.",
-      "cuidados": ["Quem entra na conta é você, no Navegador do meu-bot. O módulo não pede nem guarda a senha."],
-      "texto": ["Ligue o módulo, entre na sua conta pelo Navegador e peça ao agente para conferir o acesso."]
-    },
-    "requisitos": ["Node 20 ou mais novo nesta máquina", "Uma conta de estudante da BYU-Pathway"]
-  }]
+  "modulos": [
+    {
+      "id": "byupathway",
+      "rotulo": "BYU-Pathway",
+      "descricao": "Para estudantes da BYU-Pathway ficarem em dia com a faculdade: o caminho do início ao fim, quanto falta, a matéria de agora e os prazos.",
+      "versao": "0.1.0",
+      "pasta": "byupathway",
+      "instalar": "instalar.sh",
+      "desinstalar": "desinstalar.sh",
+      "testar": "testar.sh",
+      "categoria": "Produtividade",
+      "exemplos": [
+        "Atualize o meu progresso da BYU-Pathway.",
+        "O que falta para eu terminar o PathwayConnect?"
+      ],
+      "pagina": {
+        "rotulo": "BYU-Pathway",
+        "porta": 8895,
+        "caminho": "/"
+      },
+      "guia": {
+        "paraQue": "Ajudar o estudante a ficar em dia e engajado na BYU-Pathway.",
+        "cuidados": [
+          "Quem entra na conta é você, no Navegador do meu-bot. O módulo não pede nem guarda a senha.",
+          "O módulo só lê. Matrícula, tarefas e pagamentos continuam no site da BYU-Pathway.",
+          "Os números são os da última leitura. Para decisões de matrícula, confira com o seu mentor."
+        ],
+        "texto": [
+          "Entre na sua conta pelo Navegador, abra a página do módulo e clique em Atualizar: o agente lê o portal e o Canvas e monta o seu progresso."
+        ]
+      },
+      "requisitos": [
+        "Node 20 ou mais novo nesta máquina",
+        "Uma conta de estudante da BYU-Pathway"
+      ]
+    }
+  ]
 }

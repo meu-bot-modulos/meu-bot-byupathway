@@ -1,0 +1,282 @@
+{
+ "nome": "Bacharelado em Desenvolvimento de Software",
+ "fonte": "https://www.byupathway.edu/pt/plano-do-programa/desenvolvimento-de-software-2026",
+ "catalogo": 2026,
+ "fases": [
+  {
+   "nome": "PathwayConnect",
+   "materias": [
+    {
+     "codigo": "PC101",
+     "nome": "Habilidades para a Vida",
+     "creditos": 3
+    },
+    {
+     "codigo": "REL250A",
+     "nome": "Jesus Cristo e Seu Evangelho Eterno A",
+     "creditos": 1
+    },
+    {
+     "codigo": "PC102",
+     "nome": "Habilidades Profissionais",
+     "creditos": 3
+    },
+    {
+     "codigo": "REL250B",
+     "nome": "Jesus Cristo e Seu Evangelho Eterno B",
+     "creditos": 1
+    },
+    {
+     "codigo": "PC103",
+     "nome": "Habilidades Universitárias",
+     "creditos": 1
+    },
+    {
+     "codigo": "CSEPC110",
+     "nome": "Introdução à Programação",
+     "creditos": 2
+    }
+   ]
+  },
+  {
+   "nome": "Certificado de Programação de Computadores e Web",
+   "materias": [
+    {
+     "codigo": "CSE111",
+     "nome": "Programação com Funções",
+     "creditos": 2
+    },
+    {
+     "codigo": "WDD130",
+     "nome": "Fundamentos da Web",
+     "creditos": 2
+    },
+    {
+     "codigo": "REL275A",
+     "nome": "Os Ensinamentos e a Doutrina do Livro de Mórmon A",
+     "creditos": 1
+    },
+    {
+     "codigo": "WDD131",
+     "nome": "Fundamentos da Web Dinâmica",
+     "creditos": 2
+    },
+    {
+     "codigo": "REL275B",
+     "nome": "Os Ensinamentos e a Doutrina do Livro de Mórmon B",
+     "creditos": 1
+    },
+    {
+     "codigo": "WDD231",
+     "nome": "Desenvolvimento Frontend para Web I",
+     "creditos": 2
+    },
+    {
+     "codigo": "CSE210",
+     "nome": "Programação com Classes",
+     "creditos": 2
+    }
+   ]
+  },
+  {
+   "nome": "Certificado de Desenvolvimento Web",
+   "materias": [
+    {
+     "codigo": "MATH108X",
+     "nome": "Matemática Aplicada ao Mundo Real",
+     "creditos": 3
+    },
+    {
+     "codigo": "GS170",
+     "nome": "Desenvolvimento de Carreira",
+     "creditos": 1
+    },
+    {
+     "codigo": "REL225A",
+     "nome": "Alicerces da Restauração A",
+     "creditos": 1
+    },
+    {
+     "codigo": "ITM111",
+     "nome": "Introdução a Bancos de Dados",
+     "creditos": 3
+    },
+    {
+     "codigo": "REL225B",
+     "nome": "Alicerces da Restauração B",
+     "creditos": 1
+    },
+    {
+     "codigo": "WDD330",
+     "nome": "Desenvolvimento Frontend para Web II",
+     "creditos": 3
+    },
+    {
+     "codigo": "REL200A",
+     "nome": "A Família Eterna A",
+     "creditos": 1
+    },
+    {
+     "codigo": "CSE340",
+     "nome": "Desenvolvimento Backend para Web",
+     "creditos": 3
+    },
+    {
+     "codigo": "WRIT101",
+     "nome": "Escrita em Contextos Profissionais",
+     "creditos": 3
+    },
+    {
+     "codigo": "CSE341",
+     "nome": "Serviços Web",
+     "creditos": 3
+    },
+    {
+     "codigo": "REL200B",
+     "nome": "A Família Eterna B",
+     "creditos": 1
+    },
+    {
+     "codigo": "WDD430",
+     "nome": "Desenvolvimento Full-Stack para Web",
+     "creditos": 3
+    },
+    {
+     "codigo": "REL261A",
+     "nome": "Introdução à História da Família A",
+     "creditos": 1
+    }
+   ]
+  },
+  {
+   "nome": "Diploma de Associado",
+   "materias": [
+    {
+     "codigo": "PUBH132",
+     "nome": "Saúde Pessoal e Bem-Estar",
+     "creditos": 3
+    },
+    {
+     "codigo": "BUS301",
+     "nome": "Escrita Avançada em Contextos Profissionais",
+     "creditos": 3
+    },
+    {
+     "codigo": "FCS160",
+     "nome": "Liderança Familiar e Gestão de Recursos",
+     "creditos": 3
+    },
+    {
+     "codigo": "REL261B",
+     "nome": "Introdução à História da Família B",
+     "creditos": 1
+    }
+   ]
+  },
+  {
+   "nome": "Certificado de Desenvolvimento de Software",
+   "materias": [
+    {
+     "codigo": "CSE212",
+     "nome": "Programação com Estruturas de Dados",
+     "creditos": 2
+    },
+    {
+     "codigo": "BUS321",
+     "nome": "Liderança Organizacional",
+     "creditos": 3
+    },
+    {
+     "codigo": "CSE270",
+     "nome": "Testes de Software",
+     "creditos": 3
+    },
+    {
+     "codigo": "Religião",
+     "nome": "Eletiva de religião",
+     "creditos": 1,
+     "opcoes": [
+      "REL280A",
+      "REL290A",
+      "REL333A"
+     ]
+    },
+    {
+     "codigo": "CSE310",
+     "nome": "Programação Aplicada",
+     "creditos": 3
+    },
+    {
+     "codigo": "HUM110",
+     "nome": "Descoberta e Discernimento por Meio das Artes",
+     "creditos": 3
+    },
+    {
+     "codigo": "CSE325",
+     "nome": "Desenvolvimento de Software com .NET",
+     "creditos": 3
+    },
+    {
+     "codigo": "Religião",
+     "nome": "Eletiva de religião",
+     "creditos": 1,
+     "opcoes": [
+      "REL280B",
+      "REL290B",
+      "REL333B"
+     ]
+    },
+    {
+     "codigo": "GESCI110",
+     "nome": "Sustentando a Vida Humana",
+     "creditos": 3
+    },
+    {
+     "codigo": "Religião",
+     "nome": "Eletiva de religião",
+     "creditos": 1,
+     "opcoes": [
+      "REL280A",
+      "REL290A",
+      "REL333A"
+     ]
+    },
+    {
+     "codigo": "CSE370",
+     "nome": "Princípios da Engenharia de Software",
+     "creditos": 2
+    },
+    {
+     "codigo": "CSE300",
+     "nome": "Preparação Profissional",
+     "creditos": 1
+    },
+    {
+     "codigo": "Religião",
+     "nome": "Eletiva de religião",
+     "creditos": 1,
+     "opcoes": [
+      "REL280B",
+      "REL290B",
+      "REL333B"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "Diploma de Bacharelado",
+   "materias": [
+    {
+     "codigo": "CSE499",
+     "nome": "Projeto Final",
+     "creditos": 3
+    },
+    {
+     "codigo": "PEACE101",
+     "nome": "Conflito e Paz",
+     "creditos": 3
+    }
+   ]
+  }
+ ]
+}

@@ -2,10 +2,17 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><title>BYU-Pathway</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="estilo.css"></head>
 <body><main>
-  <h1>BYU-Pathway</h1>
-  <h2>Acesso à conta</h2>
-  <p id="situacao" role="status">Carregando…</p>
-  <p id="detalhe" class="nota"></p>
-  <button id="conferir">Pedir ao agente para conferir</button>
-  <p class="nota">Você entra na conta pelo Navegador do meu-bot. A senha não passa por aqui.</p>
+  <p id="erro" class="erro" role="alert" hidden></p>
+  <section id="vazio" hidden>
+    <h1>Seu progresso na BYU-Pathway</h1>
+    <p>Entre na sua conta pelo Navegador do meu-bot e peça ao agente para ler o seu progresso.</p>
+  </section>
+  <div id="cheio" hidden>
+    <h1 id="programa"></h1>
+    <p id="numero"></p>
+    <progress id="barra"></progress>
+    <section id="agora"></section>
+    <section><h2>Seu caminho</h2><p id="portal" class="nota" hidden></p><ol id="fases"></ol></section>
+  </div>
+  <div class="pe"><button id="atualizar">Atualizar</button><p id="quando" class="nota"></p></div>
 </main><script src="app.js"></script></body></html>
