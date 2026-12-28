@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
 import { resumo } from '../byupathway/dados.mjs';
 const R = fileURLToPath(new URL('..', import.meta.url)), l = f => fs.readFileSync(path.join(R, f), 'utf8'), P = 18895;
 
@@ -56,13 +56,34 @@ test('liga, protege as rotas, guarda a leitura e desliga sem apagar os dados', a
   t.after(() => { sh('desinstalar.sh'); fs.rmSync(b, { recursive: true, force: true }); });
   const i = sh('instalar.sh'); assert.equal(i.status, 0, i.stdout + i.stderr); assert.match(sh('testar.sh').stdout, /teste=ok/);
   const u = `http://127.0.0.1:${P}`, ck = { cookie: 'modulo=tok-de-teste' }, st = async (rota, o) => (await fetch(u + rota, o)).status, estado = async () => (await fetch(`${u}/api/estado`, { headers: ck })).json();
-  assert.equal(await st('/'), 403); assert.equal(await st('/api/estado'), 403); assert.equal(await st('/', { headers: ck }), 200); assert.equal(await st('/..%2fserver.mjs', { headers: ck }), 404); assert.equal(await st('/api/estado', { method: 'POST', headers: ck }), 405);
+  assert.equal(await st('/'), 403); assert.equal(await st('/api/estado'), 403); assert.equal(await st('/', { headers: ck }), 200); assert.equal(await st('/..%2fserver.mjs', { headers: ck }), 404); assert.equal(await st('/api/estado', { method: 'PUT', headers: ck }), 405);
   assert.equal(await st('/?token=tok-de-teste', { redirect: 'manual' }), 303);
-  assert.deepEqual(await estado(), { progresso: null });
+  assert.equal((await estado()).progresso, null);
   for (const ruim of ['', 'nada', '{}', '{"tipo":"constructor"}', '{"erro":"sem login"}', '{"tipo":"portal"}']) assert.equal(cli(ruim, 'guardar').status, 1, ruim);
-  assert.deepEqual(await estado(), { progresso: null }, 'leitura ruim não estraga o que está guardado');
+  assert.equal((await estado()).progresso, null, 'leitura ruim não estraga o que está guardado');
   assert.equal(cli(JSON.stringify({ resultado: JSON.stringify({ ...PORTAL, nomeDoAluno: 'Fulano' }) }), 'guardar').status, 0);
   assert.equal((await estado()).progresso.concluidos, 5); assert.ok(!fs.readFileSync(path.join(b, 'dados/estado.json'), 'utf8').includes('Fulano'), 'só guarda os campos do progresso');
   assert.equal(cli('', 'plano', '../x').status, 1); assert.equal(cli('', 'plano', 'desenvolvimento-de-software').status, 0); assert.equal((await estado()).progresso.fases.length, 6);
   assert.match(sh('desinstalar.sh').stdout, /parado/); await assert.rejects(fetch(u)); assert.ok(fs.existsSync(path.join(b, 'dados/estado.json')));
+});
+
+test('o botão da página lê o portal e o Canvas, espera o login e só aceita pedido da própria página', async t => {
+  const b = fs.mkdtempSync(path.join(os.tmpdir(), 'byul-')), tok = path.join(b, 'tok'), cena = path.join(b, 'cena.json'), porta = P + 1; fs.writeFileSync(tok, 'tok-de-teste');
+  const u = `http://127.0.0.1:${porta}`, h = { cookie: 'modulo=tok-de-teste', origin: u, 'content-type': 'application/json' };
+  const p = spawn(process.execPath, [path.join(R, 'byupathway/server.mjs')], { env: { ...process.env, PORTA: String(porta), MODULO_PAGINA_TOKEN: tok, BYUPATHWAY_DIR: path.join(b, 'dados'), BYUPATHWAY_NAVEGADOR: path.join(R, 'tests/navegador-falso.mjs'), BYUPATHWAY_PASSO: '40', CENA: cena } });
+  t.after(() => { p.kill(); fs.rmSync(b, { recursive: true, force: true }); });
+  await new Promise(r => p.stdout.once('data', r));
+  const post = async (rota, dados = {}, extra = {}) => (await fetch(u + rota, { method: 'POST', headers: { ...h, ...extra }, body: JSON.stringify(dados) })).status, estado = async () => (await fetch(`${u}/api/estado`, { headers: h })).json();
+  const rodar = async c => { fs.writeFileSync(cena, JSON.stringify(c)); fs.rmSync(`${cena}.log`, { force: true }); assert.equal(await post('/api/ler'), 200); let viuEntrar = false; for (let i = 0; i < 400; i++) { const e = await estado(); viuEntrar ||= e.leitura.entrar; if (e.leitura.fase === 'parada') return { ...e, viuEntrar }; await new Promise(r => setTimeout(r, 15)); } throw new Error('não terminou'); };
+  const log = () => fs.readFileSync(`${cena}.log`, 'utf8').trim().split('\n');
+  assert.equal(await post('/api/ler', {}, { origin: 'http://127.0.0.1:1' }), 403); assert.equal(await post('/api/ler', {}, { cookie: '' }), 403); assert.equal(await post('/api/outra'), 404);
+  assert.match((await rodar({ fechado: true })).leitura.erro, /ligue o 🤖/);
+  assert.match((await rodar({ logado: false, fechou: true })).leitura.erro, /aba foi fechada/);
+  const canvas = { tipo: 'canvas', cursos: Array.from({ length: 60 }, (_, i) => ({ nome: `Matéria ${i} ${'x'.repeat(140)}`, codigo: `C${i}`, inicio: null, fim: null, feitas: 0, atividades: 1, nota: null, conceito: '', tarefas: [] })) };
+  const e = await rodar({ logado: true, portal: PORTAL, canvas }); assert.equal(e.leitura.erro, null); assert.equal(e.progresso.concluidos, 5); assert.ok(e.canvasEm); assert.equal(e.viuEntrar, false); assert.equal(log().at(-1), 'fechar 7');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(b, 'dados/estado.json'), 'utf8')).canvas.cursos.length, 60, 'leitura grande vem inteira, em pedaços');
+  const l = await rodar({ logado: false, portal: PORTAL, canvas }); assert.equal(l.leitura.erro, null); assert.equal(l.viuEntrar, true);
+  assert.match((await rodar({ logado: true, portal: { erro: 'mudou' }, canvas })).leitura.erro, /mudou/); assert.equal((await estado()).progresso.concluidos, 5, 'falha não apaga o que já foi lido');
+  assert.equal(await post('/api/plano', { id: '../x' }), 400); assert.equal(await post('/api/plano', { id: 'desenvolvimento-de-software' }), 200); assert.equal((await estado()).progresso.comPlano, true);
+  assert.equal(await post('/api/abrir', { lugar: 'https://x' }), 400); assert.equal(await post('/api/abrir', { lugar: 'portal' }), 200); assert.equal(log().at(-1), 'abrir nova');
 });
