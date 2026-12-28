@@ -5,14 +5,13 @@
       "id": "byupathway",
       "rotulo": "BYU-Pathway",
       "descricao": "Para estudantes da BYU-Pathway ficarem em dia com a faculdade: o caminho do início ao fim, quanto falta, a matéria de agora e os prazos.",
-      "versao": "0.1.0",
+      "versao": "0.2.0",
       "pasta": "byupathway",
       "instalar": "instalar.sh",
       "desinstalar": "desinstalar.sh",
       "testar": "testar.sh",
       "categoria": "Produtividade",
       "exemplos": [
-        "Atualize o meu progresso da BYU-Pathway.",
         "O que falta para eu terminar o PathwayConnect?"
       ],
       "pagina": {
@@ -28,11 +27,12 @@
           "Os números são os da última leitura. Para decisões de matrícula, confira com o seu mentor."
         ],
         "texto": [
-          "Entre na sua conta pelo Navegador, abra a página do módulo e clique em Atualizar: o agente lê o portal e o Canvas e monta o seu progresso."
+          "Abra o Navegador e ligue o 🤖 (agente pode usar). Depois, na página do módulo, clique em Ler o meu progresso: ele abre o portal e o Canvas, lê e fecha a aba. Se o site pedir login, entre na sua conta ali mesmo e a leitura continua sozinha."
         ]
       },
       "requisitos": [
         "Node 20 ou mais novo nesta máquina",
+        "O Navegador do meu-bot com o 🤖 ligado",
         "Uma conta de estudante da BYU-Pathway"
       ]
     }

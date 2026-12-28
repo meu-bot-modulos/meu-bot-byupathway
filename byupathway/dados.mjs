@@ -48,6 +48,7 @@ export function guardar(bruto) {
 
 const PLANOS = fileURLToPath(new URL('./planos/', import.meta.url));
 export const planos = () => fs.readdirSync(PLANOS).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5));
+const nomeDoPlano = id => JSON.parse(fs.readFileSync(path.join(PLANOS, `${id}.json`), 'utf8')).nome;
 const lerPlano = id => (planos().includes(id) ? JSON.parse(fs.readFileSync(path.join(PLANOS, `${id}.json`), 'utf8')) : null);
 
 /** O curso que vem depois do PathwayConnect: a pessoa diz qual é (o portal só mostra o programa de agora). */
@@ -65,7 +66,8 @@ const estadoDaFase = f => (f.concluidos >= f.total ? 'feita' : f.agora ? 'agora'
 /** O que a página mostra: as fases do início ao fim, cada uma com as matérias. `agora` entra por parâmetro para o teste. */
 export function resumo(estado = ler(), agora = Date.now()) {
   const p = estado.portal, cursos = estado.canvas?.cursos || [], plano = lerPlano(estado.plano);
-  if (!p) return { progresso: null };
+  const cursosComPlano = planos().map(id => ({ id, nome: nomeDoPlano(id) }));
+  if (!p) return { progresso: null, planos: cursosComPlano, plano: estado.plano ?? null };
   const feita = m => m.creditos > 0 && m.ganhos >= m.creditos;
   const aberto = cursos.filter(c => c.inicio && c.fim && Date.parse(c.inicio) <= agora && agora <= Date.parse(c.fim));
   const andando = new Set(aberto.map(c => chave(c.codigo)));
@@ -115,6 +117,6 @@ export function resumo(estado = ler(), agora = Date.now()) {
   return {
     progresso: { nome: plano?.nome || p.programa, comPlano: Boolean(plano), total: somar(fases, f => f.total), concluidos: somar(fases, f => f.concluidos), portal: corrigir ? { mostra: p.concluidosNoPortal, certo: atual.concluidos } : null, fases },
     agora: aberto.map(({ inicio, ...c }) => ({ ...c, tarefas: c.tarefas.map(t => ({ ...t, atrasada: Date.parse(t.prazo) < agora })) })),
-    proxima, em: p.em, canvasEm: estado.canvas?.em || null,
+    planos: cursosComPlano, plano: estado.plano ?? null, proxima, em: p.em, canvasEm: estado.canvas?.em || null,
   };
 }

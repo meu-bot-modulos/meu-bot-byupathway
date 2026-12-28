@@ -2,17 +2,28 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><title>BYU-Pathway</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="estilo.css"></head>
 <body><main>
-  <p id="erro" class="erro" role="alert" hidden></p>
   <section id="vazio" hidden>
-    <h1>Seu progresso na BYU-Pathway</h1>
-    <p>Entre na sua conta pelo Navegador do meu-bot e peça ao agente para ler o seu progresso.</p>
+    <h1>Veja o seu caminho na faculdade, do início ao fim</h1>
+    <p>Quanto você já fez, qual é a próxima matéria e o que vence nesta semana.</p>
   </section>
-  <div id="cheio" hidden>
+  <section id="topo" hidden>
     <h1 id="programa"></h1>
     <p id="numero"></p>
     <progress id="barra"></progress>
-    <section id="agora"></section>
-    <section><h2>Seu caminho</h2><p id="portal" class="nota" hidden></p><ol id="fases"></ol></section>
-  </div>
-  <div class="pe"><button id="atualizar">Atualizar</button><p id="quando" class="nota"></p></div>
+    <p id="resta" class="nota"></p>
+  </section>
+  <section id="leitura" hidden aria-live="polite">
+    <h2 id="leitura-titulo"></h2><p id="leitura-texto"></p>
+    <ol id="passos"></ol><button id="parar" class="leve" type="button">Parar</button>
+  </section>
+  <p id="erro" class="erro" role="alert" hidden></p>
+  <div class="pe"><button id="ler" type="button" hidden></button><p id="quando" class="nota"></p></div>
+  <p id="dica" class="nota" hidden>Antes, abra o Navegador do meu-bot e ligue o 🤖. O módulo só lê: a sua senha não passa por ele.</p>
+  <section id="agora" hidden></section>
+  <form id="curso" hidden>
+    <label for="plano">Qual curso você quer fazer?</label>
+    <p class="nota">Com o curso, o caminho mostra todas as matérias até o diploma.</p>
+    <div class="linha"><select id="plano"></select><button class="leve">Escolher</button></div>
+  </form>
+  <section id="caminho" hidden><h2>Seu caminho</h2><p id="portal" class="nota" hidden></p><ol id="fases"></ol><button id="trocar" class="leve" type="button" hidden>Trocar de curso</button></section>
 </main><script src="app.js"></script></body></html>

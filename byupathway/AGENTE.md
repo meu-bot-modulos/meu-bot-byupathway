@@ -1,5 +1,8 @@
 # Atualizar o progresso do estudante (para o agente)
 
+O caminho normal é o botão da página (**Ler o meu progresso** ou **Atualizar**), que faz tudo sozinho: indique-o primeiro. Os
+passos abaixo são a alternativa à mão, para um agente que roda comandos nesta máquina.
+
 Tudo é só leitura: não envie tarefa, não faça matrícula, não pague e não mude nada na conta.
 
 1. No Navegador do meu-bot, abra

@@ -1,0 +1,82 @@
+// A leitura que o botão da página faz: abre uma aba, lê o portal e o Canvas com os scripts de coletar/ e fecha a aba.
+// Só lê. Quem entra na conta é a pessoa: se o site pedir login, a aba fica aberta e a leitura continua quando ela entrar.
+import fs from 'node:fs'; import { guardar } from './dados.mjs'; import { conectar } from './navegador.mjs';
+
+const PORTAL = 'https://portal.byupathway.edu/CMCPortal/', CANVAS = 'https://byupw.instructure.com/';
+export const LUGARES = { portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS };
+const PASSO = Number(process.env.BYUPATHWAY_PASSO || 2000), ESPERA_LOGIN = 10 * 60_000, PEDACO = 7000;
+const coletor = nome => fs.readFileSync(new URL(`./coletar/${nome}.js`, import.meta.url), 'utf8').trim().replace(/;$/, '');
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+const dentro = (url, base) => url.startsWith(base) && !/login/i.test(url.split('?')[0]);
+
+// fase: parada | portal | canvas · entrar: a aba está na tela de login, esperando a pessoa
+let estado = { fase: 'parada', entrar: false, erro: null }, nav = null, parar = false;
+export const situacao = () => ({ ...estado });
+
+async function ler(aba, nome) {
+  const js = async codigo => (await nav.chamar('js', { aba, codigo })).resultado;
+  // O Navegador corta respostas grandes: o resultado fica na aba e vem em pedaços.
+  const tamanho = Number(await js(`Promise.resolve(${coletor(nome)}).then(r => { window.__byu = r; return String(r.length); })`));
+  if (!Number.isInteger(tamanho) || tamanho < 1 || tamanho > 500_000) throw new Error('A leitura veio vazia. Tente de novo.');
+  let tudo = ''; for (let i = 0; i < tamanho; i += PEDACO) tudo += await js(`window.__byu.slice(${i}, ${i + PEDACO})`);
+  return JSON.parse(tudo);
+}
+
+async function esperarLogin(aba, base) {
+  estado.entrar = true;
+  const minha = async () => { const a = (await nav.chamar('abas')).abas.find(x => x.aba === aba); if (!a) throw new Error('A aba foi fechada antes de terminar. Tente de novo.'); return a; };
+  const antes = (await minha()).url, fim = Date.now() + ESPERA_LOGIN;
+  while (Date.now() < fim) {
+    if (parar) throw new Error('parada');
+    await pausa(PASSO); const a = await minha();
+    if (a.url !== antes && !a.carregando && dentro(a.url, base)) { estado.entrar = false; return; }
+  }
+  throw new Error('Esperei 10 minutos pelo login. Entre na sua conta no Navegador e tente de novo.');
+}
+
+/** Abre a página, lê e guarda; com a conta fechada, volta à tela de login, espera a pessoa entrar e lê de novo. */
+async function etapa(aba, nome, base, pagina, entrada) {
+  estado.fase = nome;
+  for (let vez = 0; ; vez++) {
+    if (parar) throw new Error('parada');
+    let onde = await nav.chamar('abrir', { aba, url: pagina }), motivo;
+    if (dentro(onde.url, base)) {
+      const r = await ler(aba, nome);
+      if (!r.erro) return guardar(r);
+      motivo = r.erro;
+    }
+    if (vez === 2) throw new Error(motivo || 'Não consegui entrar na sua conta. Tente de novo.');
+    onde = await nav.chamar('abrir', { aba, url: entrada });
+    // O portal às vezes só precisa passar pela entrada para reconhecer quem já está logado.
+    if (!dentro(onde.url, base)) await esperarLogin(aba, base);
+  }
+}
+
+async function rodar() {
+  let aba = null, deixar = false;
+  try {
+    nav = conectar();
+    aba = (await nav.chamar('abrir', { url: LUGARES.portal, nova: true })).aba;
+    await etapa(aba, 'portal', PORTAL, `${PORTAL}secure/Student/Acad/DegreeAudit.aspx?sm=3`, LUGARES.portal);
+    await etapa(aba, 'canvas', CANVAS, CANVAS, CANVAS);
+    estado = { fase: 'parada', entrar: false, erro: null };
+  } catch (e) {
+    deixar = estado.entrar && !parar; // a pessoa pode estar no meio do login: a aba é dela
+    estado = { fase: 'parada', entrar: false, erro: parar ? null : e.message };
+  } finally {
+    if (aba !== null && !deixar) await nav.chamar('fechar', { aba }).catch(() => {});
+    nav?.fim(); nav = null;
+  }
+}
+
+export function comecar() {
+  if (estado.fase !== 'parada' || nav) return false;
+  parar = false; estado = { fase: 'portal', entrar: false, erro: null }; rodar(); return true;
+}
+export const cancelar = () => { parar = true; };
+
+/** Abre o portal ou o Canvas numa aba nova, que fica com a pessoa. */
+export async function abrir(lugar) {
+  if (!Object.hasOwn(LUGARES, lugar)) throw new Error('Lugar desconhecido.');
+  const n = conectar(); try { await n.chamar('abrir', { url: LUGARES[lugar], nova: true }); } finally { n.fim(); }
+}
