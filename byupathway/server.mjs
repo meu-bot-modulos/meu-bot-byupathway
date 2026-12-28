@@ -1,16 +1,15 @@
 // A página do módulo (contrato do modulos.json do meu-bot), só em 127.0.0.1 e só para ler.
-//   pelo meu-bot: o instalar.sh sobe com MODULO_PAGINA_TOKEN, MODULO_OPCOES e PORTA
+//   pelo meu-bot: o instalar.sh sobe com MODULO_PAGINA_TOKEN e PORTA
 //   sozinho:      node byupathway/server.mjs
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
-import { ler } from './dados.mjs';
+import { resumo } from './dados.mjs';
 
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'ui');
-const PORTA = Number(process.env.PORTA || 8895), TOKEN_ARQ = process.env.MODULO_PAGINA_TOKEN || '', OPCOES = process.env.MODULO_OPCOES || '';
+const PORTA = Number(process.env.PORTA || 8895), TOKEN_ARQ = process.env.MODULO_PAGINA_TOKEN || '';
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
 const json = (res, status, o) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }); res.end(JSON.stringify(o)); };
-const email = () => { try { return String(JSON.parse(fs.readFileSync(OPCOES, 'utf8')).EMAIL || ''); } catch { return ''; } };
 const tokenAtual = () => { try { return fs.readFileSync(TOKEN_ARQ, 'utf8').trim() || null; } catch { return null; } };
 const igual = (a, b) => typeof a === 'string' && typeof b === 'string' && Buffer.byteLength(a) === Buffer.byteLength(b) && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const cookieDe = req => String(req.headers.cookie || '').split(';').map(p => p.trim()).find(p => p.startsWith('modulo='))?.slice(7);
@@ -31,7 +30,7 @@ const servidor = http.createServer((req, res) => {
       if (!igual(cookieDe(req), t) && !igual(auth.replace(/^Bearer /, ''), t)) return json(res, 403, { erro: 'sem token' });
     }
     if (req.method !== 'GET') return json(res, 405, { erro: 'método' });
-    if (rota === '/api/estado') return json(res, 200, { acesso: ler().acesso, email: email() });
+    if (rota === '/api/estado') return json(res, 200, resumo());
     const nome = rota === '/' ? 'index.html' : rota.slice(1), arq = path.join(UI, nome);
     if (!/^[a-z0-9-]+\.(html|js|css)$/.test(nome) || !fs.existsSync(arq)) return json(res, 404, { erro: 'não existe' });
     res.writeHead(200, { 'content-type': TIPOS[path.extname(nome)], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP, 'referrer-policy': 'no-referrer' });
