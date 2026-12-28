@@ -57,6 +57,14 @@ export function escolherPlano(id) {
   gravar({ ...ler(), plano: id === 'nenhum' ? null : id });
 }
 
+/** Ver os e-mails novos é escolha da pessoa e vem desligado. Aqui fica só a escolha: as mensagens nunca vão para o disco. */
+export function escolherEmail(ligado) {
+  if (typeof ligado !== 'boolean') throw new Error('Escolha ligar ou desligar.');
+  gravar({ ...ler(), email: ligado });
+}
+export const emailLigado = () => ler().email === true;
+export const limparEmail = d => ({ novos: Math.floor(numero(d?.novos)), mensagens: lista(d?.mensagens, m => ({ assunto: texto(m?.assunto), de: texto(m?.de, 80), quando: texto(m?.quando, 40) }), 5) });
+
 /** "PC 101-PT" e "PC101-PT.001" são a mesma matéria. */
 const chave = codigo => codigo.toUpperCase().replace(/\s/g, '').replace(/-PT.*$/, '');
 const somar = (l, f) => l.reduce((s, x) => s + f(x), 0);

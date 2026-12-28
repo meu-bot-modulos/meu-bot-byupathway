@@ -84,6 +84,17 @@ test('o botão da página lê o portal e o Canvas, espera o login e só aceita p
   assert.equal(JSON.parse(fs.readFileSync(path.join(b, 'dados/estado.json'), 'utf8')).canvas.cursos.length, 60, 'leitura grande vem inteira, em pedaços');
   const l = await rodar({ logado: false, portal: PORTAL, canvas }); assert.equal(l.leitura.erro, null); assert.equal(l.viuEntrar, true);
   assert.match((await rodar({ logado: true, portal: { erro: 'mudou' }, canvas })).leitura.erro, /mudou/); assert.equal((await estado()).progresso.concluidos, 5, 'falha não apaga o que já foi lido');
+  // O e-mail: desligado não é aberto; ligado aparece na página, e nunca no disco nem no que o chat consulta.
+  const c = { logado: true, portal: PORTAL, canvas, email: { tipo: 'email', novos: 7, mensagens: Array.from({ length: 9 }, () => ({ assunto: 'Segredo <b>x</b>', de: 'Remetente', quando: '10:20', corpo: 'z' })) } };
+  const disco = () => fs.readFileSync(path.join(b, 'dados/estado.json'), 'utf8');
+  assert.deepEqual((await rodar(c)).email, { ligado: false }); assert.ok(!log().includes('outlook'));
+  assert.equal(await post('/api/email', { ligado: 'sim' }), 400); assert.equal(await post('/api/email', { ligado: true }, { origin: 'http://127.0.0.1:1' }), 403); assert.equal(await post('/api/email', { ligado: true }), 200);
+  const m = await rodar(c); assert.equal(m.email.novos, 7); assert.equal(m.email.mensagens.length, 5); assert.deepEqual(m.email.mensagens[0], { assunto: 'Segredo <b>x</b>', de: 'Remetente', quando: '10:20' }); assert.equal(log().at(-1), 'fechar 7');
+  const cli = spawnSync(process.execPath, [path.join(R, 'byupathway/cli.mjs'), 'estado'], { env: { ...process.env, BYUPATHWAY_DIR: path.join(b, 'dados') }, encoding: 'utf8' });
+  assert.equal(cli.status, 0); assert.ok(!/Segredo|Remetente/.test(cli.stdout + disco()));
+  for (const [extra, aviso] of [[{ emailFechado: true }, /Entre no e-mail/], [{ email: { erro: 'mudou' } }, /Não consegui/]]) { const r = await rodar({ ...c, ...extra }); assert.match(r.email.aviso, aviso); assert.equal(r.leitura.erro, null); assert.equal(r.progresso.concluidos, 5); assert.equal(r.email.mensagens, undefined); assert.equal(log().at(-1), 'fechar 7'); }
+  assert.equal(await post('/api/email', { ligado: false }), 200); assert.deepEqual((await estado()).email, { ligado: false });
+  assert.equal(await post('/api/abrir', { lugar: 'email' }), 200); assert.equal(log().at(-1), 'outlook');
   assert.equal(await post('/api/plano', { id: '../x' }), 400); assert.equal(await post('/api/plano', { id: 'desenvolvimento-de-software' }), 200); assert.equal((await estado()).progresso.comPlano, true);
   assert.equal(await post('/api/abrir', { lugar: 'https://x' }), 400); assert.equal(await post('/api/abrir', { lugar: 'portal' }), 200); assert.equal(log().at(-1), 'abrir nova');
 });

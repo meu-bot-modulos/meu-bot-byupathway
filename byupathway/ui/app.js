@@ -40,29 +40,38 @@ function botaoAbrir(lugar, texto) {
 }
 
 let ultimo = '', falha = '', trocando = false;
-const PASSOS = [['portal', 'Ler os créditos no portal'], ['canvas', 'Ler as matérias e os prazos no Canvas']];
-function pintarLeitura(l, temProgresso) {
+const PASSOS = [['portal', 'Ler os créditos no portal'], ['canvas', 'Ler as matérias e os prazos no Canvas']], PASSO_EMAIL = ['email', 'Ver os e-mails novos'];
+function pintarLeitura(l, temProgresso, comEmail) {
+  const passos = comEmail ? [...PASSOS, PASSO_EMAIL] : PASSOS;
   const lendo = l.fase !== 'parada', erro = falha || l.erro || '';
   $('leitura').hidden = !lendo; $('ler').hidden = lendo; $('dica').hidden = lendo || temProgresso || !!erro;
   $('erro').hidden = !erro || lendo; if ($('erro').textContent !== erro) $('erro').textContent = erro;
   if (!lendo) return;
   $('leitura-titulo').textContent = l.entrar ? 'Entre na sua conta' : 'Lendo o seu progresso';
   $('leitura-texto').textContent = l.entrar ? 'Abri o site da BYU-Pathway no Navegador do meu-bot. Entre por lá: a leitura continua sozinha.' : 'Leva menos de um minuto.';
-  const em = PASSOS.findIndex(([id]) => id === l.fase);
-  $('passos').replaceChildren(...PASSOS.map(([, nome], i) => {
+  const em = passos.findIndex(([id]) => id === l.fase);
+  $('passos').replaceChildren(...passos.map(([, nome], i) => {
     const li = el('li', i < em ? 'feita' : i === em ? 'agora' : ''); li.append(el('span', '', nome), el('span', 'situacao', i < em ? 'Pronto' : i === em ? (l.entrar ? 'Esperando você' : 'Lendo') : '')); return li;
   }));
 }
 
+function pintarEmail(m) {
+  $('email-ligado').checked = m.ligado;
+  $('email-texto').textContent = !m.ligado ? 'Os avisos da faculdade chegam por lá.' : m.aviso || (m.em === undefined ? 'Clique em Atualizar para ver os e-mails novos.' : m.novos ? `${m.novos.toLocaleString('pt-BR')} ${m.novos === 1 ? 'e-mail novo' : 'e-mails novos'}` : 'Nenhum e-mail novo');
+  $('email-texto').className = m.ligado && m.novos ? 'destaque' : '';
+  $('mensagens').replaceChildren(...(m.mensagens || []).map(x => { const li = el('li'); li.append(el('span', '', x.assunto || 'Sem assunto'), el('span', 'nota', [x.de, x.quando].filter(Boolean).join(' · '))); return li; }));
+}
+
 function pintar({ leitura, ...e }) {
-  const p = e.progresso; pintarLeitura(leitura, !!p);
+  const p = e.progresso; pintarLeitura(leitura, !!p, e.email.ligado);
   const novo = JSON.stringify(e); if (novo === ultimo) return; ultimo = novo;
-  $('vazio').hidden = !!p; for (const id of ['topo', 'caminho']) $(id).hidden = !p;
+  $('vazio').hidden = !!p; for (const id of ['topo', 'caminho', 'email']) $(id).hidden = !p;
   $('ler').textContent = p ? 'Atualizar' : 'Ler o meu progresso';
   $('quando').textContent = p ? `Lido em ${new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : '';
   $('ler').className = p ? 'leve' : '';
   $('curso').hidden = !p || (p.comPlano && !trocando) || !e.planos.length; $('trocar').hidden = !p?.comPlano || trocando;
   $('plano').replaceChildren(...[...e.planos, { id: 'nenhum', nome: 'Outro curso (ainda não está aqui)' }].map(x => { const o = el('option', '', x.nome); o.value = x.id; return o; }));
+  pintarEmail(e.email);
   if (!p) { $('agora').hidden = true; return; }
   $('programa').textContent = p.nome;
   $('numero').replaceChildren(el('strong', '', p.concluidos.toLocaleString('pt-BR')), ` de ${cred(p.total)}`);
@@ -102,6 +111,8 @@ async function carregar() {
 }
 
 $('ler').addEventListener('click', () => agir($('ler'), '/api/ler'));
+$('email-ligado').addEventListener('change', ev => { ultimo = ''; agir(ev.target, '/api/email', { ligado: ev.target.checked }); });
+$('email').append(botaoAbrir('email', 'Abrir o e-mail'));
 $('parar').addEventListener('click', () => agir($('parar'), '/api/parar'));
 $('curso').addEventListener('submit', ev => { ev.preventDefault(); trocando = false; ultimo = ''; agir(ev.submitter || $('plano'), '/api/plano', { id: $('plano').value }); });
 $('trocar').addEventListener('click', async () => { trocando = true; ultimo = ''; await carregar(); $('plano').focus(); });

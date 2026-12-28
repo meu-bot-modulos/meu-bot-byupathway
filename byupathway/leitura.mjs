@@ -1,17 +1,21 @@
-// A leitura que o botão da página faz: abre uma aba, lê o portal e o Canvas com os scripts de coletar/ e fecha a aba.
+// A leitura que o botão da página faz: abre uma aba, lê o portal, o Canvas e (se a pessoa ligou) o e-mail com os scripts de coletar/ e fecha a aba.
 // Só lê. Quem entra na conta é a pessoa: se o site pedir login, a aba fica aberta e a leitura continua quando ela entrar.
-import fs from 'node:fs'; import { guardar } from './dados.mjs'; import { conectar } from './navegador.mjs';
+import fs from 'node:fs'; import { emailLigado, guardar, limparEmail } from './dados.mjs'; import { conectar } from './navegador.mjs';
 
-const PORTAL = 'https://portal.byupathway.edu/CMCPortal/', CANVAS = 'https://byupw.instructure.com/';
-export const LUGARES = { portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS };
+const PORTAL = 'https://portal.byupathway.edu/CMCPortal/', CANVAS = 'https://byupw.instructure.com/', EMAIL = 'https://outlook.cloud.microsoft/mail/';
+export const LUGARES = { portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS, email: EMAIL };
 const PASSO = Number(process.env.BYUPATHWAY_PASSO || 2000), ESPERA_LOGIN = 10 * 60_000, PEDACO = 7000;
 const coletor = nome => fs.readFileSync(new URL(`./coletar/${nome}.js`, import.meta.url), 'utf8').trim().replace(/;$/, '');
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 const dentro = (url, base) => url.startsWith(base) && !/login/i.test(url.split('?')[0]);
 
-// fase: parada | portal | canvas · entrar: a aba está na tela de login, esperando a pessoa
+// fase: parada | portal | canvas | email · entrar: a aba está na tela de login, esperando a pessoa
 let estado = { fase: 'parada', entrar: false, erro: null }, nav = null, parar = false;
 export const situacao = () => ({ ...estado });
+
+// Os e-mails novos ficam só aqui, na memória: { novos, mensagens, em } ou { aviso }. Não vão para o disco nem para o chat.
+let correio = null;
+export const email = () => { if (!emailLigado()) correio = null; return { ligado: emailLigado(), ...correio }; };
 
 async function ler(aba, nome) {
   const js = async codigo => (await nav.chamar('js', { aba, codigo })).resultado;
@@ -52,6 +56,23 @@ async function etapa(aba, nome, base, pagina, entrada) {
   }
 }
 
+/** A caixa de entrada é um extra: se ela falhar ou pedir login, os créditos e os prazos já estão guardados. */
+async function etapaEmail(aba) {
+  estado.fase = 'email';
+  try {
+    let onde = await nav.chamar('abrir', { aba, url: EMAIL });
+    // O Outlook passa pela tela de login e volta sozinho quando a conta já está aberta no Navegador.
+    for (let i = 0; i < 6 && !(onde && !onde.carregando && dentro(onde.url, EMAIL)); i++) {
+      if (parar) return;
+      await pausa(PASSO); onde = (await nav.chamar('abas')).abas.find(x => x.aba === aba);
+      if (!onde) throw new Error('fechada');
+    }
+    if (!dentro(onde.url, EMAIL)) { correio = { aviso: 'Entre no e-mail da faculdade e atualize de novo.' }; return; }
+    const r = await ler(aba, 'email'); if (r.erro) throw new Error(r.erro);
+    correio = { ...limparEmail(r), em: new Date().toISOString() };
+  } catch { if (!parar) correio = { aviso: 'Não consegui ver os e-mails agora. Abra o e-mail para conferir.' }; }
+}
+
 async function rodar() {
   let aba = null, deixar = false;
   try {
@@ -59,6 +80,7 @@ async function rodar() {
     aba = (await nav.chamar('abrir', { url: LUGARES.portal, nova: true })).aba;
     await etapa(aba, 'portal', PORTAL, `${PORTAL}secure/Student/Acad/DegreeAudit.aspx?sm=3`, LUGARES.portal);
     await etapa(aba, 'canvas', CANVAS, CANVAS, CANVAS);
+    if (emailLigado() && !parar) await etapaEmail(aba);
     estado = { fase: 'parada', entrar: false, erro: null };
   } catch (e) {
     deixar = estado.entrar && !parar; // a pessoa pode estar no meio do login: a aba é dela
@@ -75,7 +97,7 @@ export function comecar() {
 }
 export const cancelar = () => { parar = true; };
 
-/** Abre o portal ou o Canvas numa aba nova, que fica com a pessoa. */
+/** Abre o portal, o Canvas ou o e-mail numa aba nova, que fica com a pessoa. */
 export async function abrir(lugar) {
   if (!Object.hasOwn(LUGARES, lugar)) throw new Error('Lugar desconhecido.');
   const n = conectar(); try { await n.chamar('abrir', { url: LUGARES[lugar], nova: true }); } finally { n.fim(); }

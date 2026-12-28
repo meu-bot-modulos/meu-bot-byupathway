@@ -2,7 +2,7 @@
 //   pelo meu-bot: o instalar.sh sobe com MODULO_PAGINA_TOKEN e PORTA
 //   sozinho:      node byupathway/server.mjs
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
-import { escolherPlano, resumo } from './dados.mjs'; import { abrir, cancelar, comecar, situacao } from './leitura.mjs';
+import { escolherEmail, escolherPlano, resumo } from './dados.mjs'; import { abrir, cancelar, comecar, email, situacao } from './leitura.mjs';
 
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'ui');
 const PORTA = Number(process.env.PORTA || 8895), TOKEN_ARQ = process.env.MODULO_PAGINA_TOKEN || '';
@@ -22,6 +22,7 @@ const ACOES = {
   '/api/ler': () => { comecar(); },
   '/api/parar': () => { cancelar(); },
   '/api/plano': c => escolherPlano(c.id),
+  '/api/email': c => escolherEmail(c.ligado),
   '/api/abrir': c => abrir(c.lugar),
 };
 
@@ -48,7 +49,7 @@ const servidor = http.createServer(async (req, res) => {
       try { await ACOES[rota](c); return json(res, 200, { ok: true }); } catch (e) { return json(res, 400, { erro: e.message }); }
     }
     if (req.method !== 'GET') return json(res, 405, { erro: 'método' });
-    if (rota === '/api/estado') return json(res, 200, { ...resumo(), leitura: situacao() });
+    if (rota === '/api/estado') return json(res, 200, { ...resumo(), leitura: situacao(), email: email() });
     const nome = rota === '/' ? 'index.html' : rota.slice(1), arq = path.join(UI, nome);
     if (!/^[a-z0-9-]+\.(html|js|css)$/.test(nome) || !fs.existsSync(arq)) return json(res, 404, { erro: 'não existe' });
     res.writeHead(200, { 'content-type': TIPOS[path.extname(nome)], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': CSP, 'referrer-policy': 'no-referrer' });

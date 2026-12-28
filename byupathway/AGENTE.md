@@ -18,5 +18,8 @@ Tudo é só leitura: não envie tarefa, não faça matrícula, não pague e não
 5. `node cli.mjs estado` mostra o que a página vai mostrar. Diga à pessoa, em uma ou duas frases, quanto falta e qual é o
    próximo passo, e apague os dois arquivos.
 
+O e-mail da faculdade aparece só na página, se a pessoa ligar a opção. `estado` não traz os e-mails, de propósito: não rode
+`coletar/email.js` nem tente ler a caixa dela; indique o botão **Abrir o e-mail**.
+
 Os caminhos são relativos a esta pasta. Se uma coleta responder `{"erro": …}`, conte à pessoa o que houve: o que já estava
 guardado continua valendo.
