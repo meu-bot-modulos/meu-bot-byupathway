@@ -1,0 +1,9 @@
+{
+  "name": "meu-bot-byupathway",
+  "version": "0.0.0",
+  "description": "Acompanhamento da faculdade na BYU-Pathway (módulo do meu-bot).",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test tests/*.test.mjs", "pagina": "node byupathway/server.mjs" }
+}
