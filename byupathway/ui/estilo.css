@@ -17,9 +17,10 @@ ol, ul { list-style: none; margin: 0; padding: 0; }
 #fases > .agora::before { border-color: var(--acao); background: var(--acao); }
 summary { cursor: pointer; list-style: none; min-height: 44px; } summary::-webkit-details-marker { display: none; }
 .fase { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; } .fase strong { flex: 1 1 180px; } .fase .nota { flex-basis: 100%; }
-summary .nota::after { content: " · ver matérias"; } details[open] summary .nota::after { content: " · fechar"; }
+summary > .fase .nota::after { content: " · ver matérias"; } details[open] > summary > .fase .nota::after { content: " · fechar"; }
+#fases li.abre { display: block; } .detalhe > summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; } .detalhe > summary .situacao::after { content: " · ver detalhes"; } .detalhe[open] > summary .situacao::after { content: " · fechar"; } .detalhe dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 12px 0; } .detalhe dd { margin: 0; }
 #fases ul { margin: 4px 0 8px; } #fases ul li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 8px 0; border-top: 1px solid var(--linha); }
-.etapa { flex: 1 1 160px; } .etapa .nota { display: block; } .situacao { color: var(--sutil); } .feita > .situacao, .feita > details > summary .situacao { color: var(--ok); } .agora > .situacao, .agora > details > summary .situacao, .proxima .situacao, .matriculada > .situacao { color: var(--acao); font-weight: 600; }
+.etapa { flex: 1 1 160px; } .etapa .nota { display: block; } .situacao { color: var(--sutil); } .feita > .situacao, .feita > details > summary .situacao { color: var(--ok); } .agora > .situacao, .agora > details > summary .situacao, .proxima .situacao, .matriculada .situacao { color: var(--acao); font-weight: 600; }
 .materia { margin-bottom: 20px; } .materia li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 8px 0; border-top: 1px solid var(--linha); }
 .pe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 20px; } .pe p { margin: 0; }
 #fazer, #agora, #curso, #leitura, #email { margin-top: 28px; padding: 16px; border: 1px solid var(--linha); border-radius: 12px; } #fazer h2, #agora h2, #leitura h2, #email h2 { margin-top: 0; }

@@ -5,7 +5,7 @@
       "id": "byupathway",
       "rotulo": "BYU-Pathway",
       "descricao": "Para estudantes da BYU-Pathway ficarem em dia com a faculdade: o caminho do início ao fim, quanto falta, a matrícula, a matéria de agora, os prazos, os e-mails novos e sempre o que fazer agora.",
-      "versao": "0.4.0",
+      "versao": "0.5.0",
       "pasta": "byupathway",
       "instalar": "instalar.sh",
       "desinstalar": "desinstalar.sh",

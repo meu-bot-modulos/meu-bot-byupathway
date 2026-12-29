@@ -42,6 +42,13 @@ test('matrícula feita aparece antes do bloco; a de matéria já concluída vira
   for (const dia of ['2027-02-22', '2027-03-02']) assert.deepEqual(resumo({ portal: com('PC102', '27B1'), canvas }, Date.parse(dia)).matriculas, [], 'bloco terminado, esperando a nota');
 });
 
+test('matrícula com as datas e a turma do portal; sem elas, só o bloco', () => {
+  const portal = { ...PORTAL, materias: [...PORTAL.materias.slice(0, 2), { ...mat('PC102-PT', 3, 0), periodo: '27B1' }] }, hoje = Date.parse('2026-12-29T00:00:00Z');
+  const t = { codigo: 'PC102-PT', turma: '003', horario: 'Sem reuniões agendadas', instrutor: 'Silva, Maria', periodo: '27B1', inicio: '2027-01-04', fim: '2027-02-20', mudarAte: '2027-01-12' };
+  const ver = turmas => { const { inicio, fim, turma, instrutor, horario, mudarAte } = resumo({ portal: { ...portal, turmas } }, hoje).matriculas[0]; return [inicio, fim, turma, instrutor, horario, mudarAte]; };
+  assert.deepEqual(ver([t]), ['2027-01-04', '2027-02-20', '003', 'Maria Silva', '', '2027-01-12']); assert.equal(ver([{ ...t, horario: 'Qua 20h00 - 21h00' }])[4], 'Qua 20h00 - 21h00');
+  for (const x of [undefined, [], [{ ...t, periodo: '26B1' }]]) assert.deepEqual(ver(x), [null, null, '', '', '', null]);
+});
 test('o que fazer agora: a ordem, e nunca vazio', () => {
   const hoje = Date.parse('2026-12-29T00:00:00Z'), d = n => new Date(hoje - n * 864e5).toISOString();
   const tarefa = (nome, prazo) => ({ nome, prazo }), aula = { nome: 'x', codigo: 'PC103', inicio: d(20), fim: d(-20), feitas: 0, atividades: 1, nota: null, conceito: '', tarefas: [tarefa('longe', d(-9)), tarefa('perto', d(-2)), tarefa('atrasada', d(1))] };
@@ -112,7 +119,8 @@ test('o botão da página lê o portal e o Canvas, espera o login e só aceita p
   const u = `http://127.0.0.1:${porta}`, h = { cookie: 'modulo=tok-de-teste', origin: u, 'content-type': 'application/json' };
   const p = spawn(process.execPath, [path.join(R, 'byupathway/server.mjs')], { env: { ...process.env, PORTA: String(porta), MODULO_PAGINA_TOKEN: tok, BYUPATHWAY_DIR: path.join(b, 'dados'), BYUPATHWAY_NAVEGADOR: path.join(R, 'tests/navegador-falso.mjs'), BYUPATHWAY_PASSO: '40', CENA: cena } });
   t.after(() => { p.kill(); fs.rmSync(b, { recursive: true, force: true }); });
-  await new Promise(r => p.stdout.once('data', r));
+  let erros = ''; p.stderr.on('data', x => { erros += x; });
+  await new Promise((sim, nao) => { p.stdout.once('data', sim); p.once('exit', c => nao(new Error(`a página não subiu (saída ${c}): ${erros.slice(-400)}`))); });
   const post = async (rota, dados = {}, extra = {}) => (await fetch(u + rota, { method: 'POST', headers: { ...h, ...extra }, body: JSON.stringify(dados) })).status, estado = async () => (await fetch(`${u}/api/estado`, { headers: h })).json();
   const rodar = async c => { fs.writeFileSync(cena, JSON.stringify(c)); fs.rmSync(`${cena}.log`, { force: true }); assert.equal(await post('/api/ler'), 200); let viuEntrar = false; for (let i = 0; i < 400; i++) { const e = await estado(); viuEntrar ||= e.leitura.entrar; if (e.leitura.fase === 'parada') return { ...e, viuEntrar }; await new Promise(r => setTimeout(r, 15)); } throw new Error('não terminou'); };
   const log = () => fs.readFileSync(`${cena}.log`, 'utf8').trim().split('\n');
