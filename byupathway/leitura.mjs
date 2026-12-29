@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import { guardar } from './dados.mjs'; import { conectar } from './navegador.mjs';
 
 const PORTAL = 'https://portal.byupathway.edu/CMCPortal/', CANVAS = 'https://byupw.instructure.com/';
-export const LUGARES = { portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS };
+export const LUGARES = { portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS, matricula: `${PORTAL}secure/Student/Reg/OnlineRegStep1.aspx`, reunioes: `${PORTAL}secure/links/p1011_PW_ENG.aspx?sm=5` };
 const PASSO = Number(process.env.BYUPATHWAY_PASSO || 2000), ESPERA_LOGIN = 10 * 60_000, PEDACO = 7000;
 const coletor = nome => fs.readFileSync(new URL(`./coletar/${nome}.js`, import.meta.url), 'utf8').trim().replace(/;$/, '');
 const pausa = ms => new Promise(r => setTimeout(r, ms));

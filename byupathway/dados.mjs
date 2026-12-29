@@ -60,7 +60,9 @@ export function escolherPlano(id) {
 /** "PC 101-PT" e "PC101-PT.001" são a mesma matéria. */
 const chave = codigo => codigo.toUpperCase().replace(/\s/g, '').replace(/-PT.*$/, '');
 const somar = (l, f) => l.reduce((s, x) => s + f(x), 0);
-const ORDEM = { feita: 0, agora: 1, falta: 2 };
+const ORDEM = { feita: 0, agora: 1, matriculada: 2, falta: 3 };
+/** "27B1" é o bloco 1 de 2027. Outro formato fica sem ano, e a matéria não conta como matrícula. */
+const bloco = periodo => { const m = /^(\d\d)B(\d)$/.exec(periodo || ''); return m && { ano: 2000 + Number(m[1]), numero: Number(m[2]) }; };
 const estadoDaFase = f => (f.concluidos >= f.total ? 'feita' : f.agora ? 'agora' : 'falta');
 
 /** O que a página mostra: as fases do início ao fim, cada uma com as matérias. `agora` entra por parâmetro para o teste. */
@@ -71,6 +73,18 @@ export function resumo(estado = ler(), agora = Date.now()) {
   const feita = m => m.creditos > 0 && m.ganhos >= m.creditos;
   const aberto = cursos.filter(c => c.inicio && c.fim && Date.parse(c.inicio) <= agora && agora <= Date.parse(c.fim));
   const andando = new Set(aberto.map(c => chave(c.codigo)));
+
+  // Matrícula feita para um bloco que ainda não começou: tem período, mas não tem nota nem crédito. O portal traduz a coluna
+  // de estado, então ela não serve. Bloco que já abriu no Canvas é matéria de agora; o que terminou fica de fora.
+  const todas = [...p.materias, ...p.eletivas];
+  // O bloco n vai do começo do mês 2n-1 ao fim do mês 2n. No Canvas, matéria desse bloco que já terminou só espera a nota.
+  const aVir = ({ ano, numero }, c) => agora < Date.UTC(ano, 2 * numero, 1) && !cursos.some(x => chave(x.codigo) === c && x.fim && Date.parse(x.fim) < agora && Date.parse(x.fim) > Date.UTC(ano, 2 * numero - 2, 1));
+  const matriculadas = todas.filter(m => !feita(m) && !m.nota && bloco(m.periodo) && !andando.has(chave(m.codigo)) && aVir(bloco(m.periodo), chave(m.codigo)));
+  const marcada = new Set(matriculadas.map(m => chave(m.codigo)));
+  const matriculas = matriculadas.map(m => {
+    const antes = todas.findLast(x => feita(x) && chave(x.codigo) === chave(m.codigo)), futuro = cursos.find(c => chave(c.codigo) === chave(m.codigo) && c.inicio && Date.parse(c.inicio) > agora);
+    return { nome: m.nome, codigo: chave(m.codigo), creditos: m.creditos, bloco: bloco(m.periodo), inicio: futuro?.inicio || null, repetida: antes ? { nota: antes.nota } : null };
+  });
 
   // Matéria refeita aparece duas vezes como concluída, e o portal soma as duas. Ela vale uma vez só.
   const porCodigo = new Map(); let repetidos = 0;
@@ -85,13 +99,13 @@ export function resumo(estado = ler(), agora = Date.now()) {
   const corrigir = grupoDasMaterias ? Math.min(repetidos, Math.max(0, grupoDasMaterias.concluidos - somar(materias.filter(feita), m => m.creditos))) : 0;
 
   // A fase de agora, como o portal a descreve.
-  const linha = (m, ok) => ({ nome: m.nome, codigo: chave(m.codigo || ''), creditos: m.creditos, concluidos: ok ? m.creditos : 0, nota: ok ? m.nota || '' : '', estado: ok ? 'feita' : andando.has(chave(m.codigo || '')) ? 'agora' : 'falta' });
+  const linha = (m, ok) => ({ nome: m.nome, codigo: chave(m.codigo || ''), creditos: m.creditos, concluidos: ok ? m.creditos : 0, nota: ok ? m.nota || '' : '', estado: ok ? 'feita' : andando.has(chave(m.codigo || '')) ? 'agora' : marcada.has(chave(m.codigo || '')) ? 'matriculada' : 'falta' });
   const etapas = materias.map(m => linha(m, feita(m)));
   for (const g of p.grupos) if (g !== grupoDasMaterias) {
     const religiao = /religi/i.test(g.nome), introducao = /introductory certificate/i.test(g.nome);
     const primeira = introducao ? plano?.fases[0].materias.at(-1) : null; // a 1ª matéria do certificado entra no PathwayConnect
-    const dela = religiao ? p.eletivas.filter(m => /^REL/.test(m.codigo)) : [], c = Math.min(g.concluidos, g.necessarios);
-    etapas.push({ nome: primeira?.nome || (religiao ? 'Religião' : introducao ? 'Primeira matéria do certificado' : g.nome), codigo: primeira?.codigo || dela.filter(feita).map(m => chave(m.codigo)).join(', '), creditos: g.necessarios, concluidos: c, nota: '', estado: c >= g.necessarios ? 'feita' : dela.some(m => !feita(m) && andando.has(chave(m.codigo))) || (primeira && andando.has(primeira.codigo)) ? 'agora' : 'falta' });
+    const dela = religiao ? p.eletivas.filter(m => /^REL/.test(m.codigo)) : introducao ? p.eletivas.filter(m => !/^REL/.test(m.codigo)) : [], c = Math.min(g.concluidos, g.necessarios);
+    etapas.push({ nome: primeira?.nome || (religiao ? 'Religião' : introducao ? 'Primeira matéria do certificado' : g.nome), codigo: primeira?.codigo || dela.filter(feita).map(m => chave(m.codigo)).join(', '), creditos: g.necessarios, concluidos: c, nota: '', estado: c >= g.necessarios ? 'feita' : dela.some(m => !feita(m) && andando.has(chave(m.codigo))) || (primeira && andando.has(primeira.codigo)) ? 'agora' : dela.some(m => !feita(m) && marcada.has(chave(m.codigo))) ? 'matriculada' : 'falta' });
   }
   etapas.sort((a, b) => ORDEM[a.estado] - ORDEM[b.estado]);
   const atual = { nome: p.programa, total: p.total, concluidos: Math.min(p.total, Math.max(0, p.concluidosNoPortal - corrigir)), agora: true, materias: etapas };
@@ -117,6 +131,7 @@ export function resumo(estado = ler(), agora = Date.now()) {
   return {
     progresso: { nome: plano?.nome || p.programa, comPlano: Boolean(plano), total: somar(fases, f => f.total), concluidos: somar(fases, f => f.concluidos), portal: corrigir ? { mostra: p.concluidosNoPortal, certo: atual.concluidos } : null, fases },
     agora: aberto.map(({ inicio, ...c }) => ({ ...c, tarefas: c.tarefas.map(t => ({ ...t, atrasada: Date.parse(t.prazo) < agora })) })),
+    matriculas, reuniao: noPathwayConnect, // no PathwayConnect a reunião acadêmica é obrigatória
     planos: cursosComPlano, plano: estado.plano ?? null, proxima, em: p.em, canvasEm: estado.canvas?.em || null,
   };
 }
