@@ -1,7 +1,8 @@
-// O que o módulo guarda, fora da pasta dele: só o progresso lido no Navegador. Nunca senha, cookie, nome ou ID do estudante.
+// O que o módulo guarda, fora da pasta dele: só o progresso lido no Navegador. Nunca senha da conta, cookie, nome ou ID do estudante.
+// A reunião é a pessoa quem cola: o link dela fica só neste arquivo e não vai ao chat.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 
-import { DEMORA, DIA, codigoDe, cruzar } from './espera.mjs';
+import { entender, proximo } from './encontro.mjs'; import { DEMORA, DIA, codigoDe, cruzar } from './espera.mjs';
 
 const PASTA = process.env.BYUPATHWAY_DIR || path.join(os.homedir(), '.local/share/meu-bot-byupathway');
 const ARQ = path.join(PASTA, 'estado.json');
@@ -88,6 +89,16 @@ export function escolheuReuniao() {
   if (!blocos.length) throw new Error('Não há matrícula para o próximo bloco.');
   gravar({ ...estado, reuniao: blocos });
 }
+/** O lembrete da reunião, colado do portal. Vale até o fim do bloco: no seguinte, a reunião é outra. */
+export function guardarReuniao(texto) {
+  const estado = ler(), e = entender(texto), r = resumo(estado), m = r.matriculas?.find(x => !x.repetida), a = r.agora?.[0];
+  if (!m && !a) throw new Error('Não há matéria em andamento nem matrícula. Clique em Atualizar e tente de novo.');
+  const dia = x => (x ? x.slice(0, 10) : null);
+  const vale = a ? { de: null, ate: dia(a.fim) } : { de: dia(m.inicio), ate: dia(m.fim) || new Date(Date.UTC(m.bloco.ano, 2 * m.bloco.numero, 0)).toISOString().slice(0, 10) };
+  gravar({ ...estado, encontro: { ...e, ...vale }, ...(a ? {} : { reuniao: [nomeBloco(m.bloco)] }) });
+}
+export function apagarReuniao() { const { encontro, ...resto } = ler(); gravar(resto); }
+export const linkDaReuniao = () => ler().encontro?.link || '';
 const nomeBloco = b => `${b.ano}-${b.numero}`;
 export const emailLigado = () => ler().email === true;
 export const limparEmail = d => ({ novos: Math.floor(numero(d?.novos)), mensagens: lista(d?.mensagens, m => ({ assunto: texto(m?.assunto), de: texto(m?.de, 80), quando: texto(m?.quando, 40) }), 5) });
@@ -167,9 +178,15 @@ export function resumo(estado = ler(), agora = Date.now()) {
   return {
     progresso: { nome: plano?.nome || p.programa, comPlano: Boolean(plano), total: somar(fases, f => f.total), concluidos: somar(fases, f => f.concluidos), portal: corrigir ? { mostra: p.concluidosNoPortal, certo: atual.concluidos } : null, fases },
     agora: aberto.map(({ inicio, ...c }) => ({ ...c, tarefas: c.tarefas.map(t => ({ ...t, atrasada: Date.parse(t.prazo) < agora })) })),
-    matriculas, reuniao: noPathwayConnect, // no PathwayConnect a reunião acadêmica é obrigatória
+    matriculas, encontro: verEncontro(estado.encontro, agora), reuniao: noPathwayConnect, // no PathwayConnect a reunião acadêmica é obrigatória
     planos: cursosComPlano, plano: estado.plano ?? null, proxima, em: p.em, canvasEm: estado.canvas?.em || null,
   };
+}
+
+/** O que a página mostra da reunião; o link não sai daqui, só se há um. */
+function verEncontro(e, agora) {
+  const p = e && proximo(e, agora);
+  return p ? { ...p, com: e.com, temLink: Boolean(e.link) } : null;
 }
 
 /**
@@ -180,6 +197,7 @@ export function proximasAcoes(r = resumo(), estado = ler(), nomes = new Map(), a
   if (!r.progresso) return [];
   const acoes = [], certas = r.matriculas.filter(m => !m.repetida);
   for (const m of r.matriculas) if (m.repetida) acoes.push({ tipo: 'repetida', nome: m.nome, codigo: m.codigo, nota: m.repetida.nota, certa: r.proxima && !certas.length ? { nome: r.proxima.nome, codigo: r.proxima.codigo } : null });
+  if (r.encontro && Date.parse(r.encontro.inicio) - agora <= DIA) acoes.push({ tipo: 'encontro', ...r.encontro, agora: Date.parse(r.encontro.inicio) <= agora });
   const tarefas = r.agora.flatMap(c => c.tarefas).sort((a, b) => Date.parse(a.prazo) - Date.parse(b.prazo)), urgentes = tarefas.filter(t => Date.parse(t.prazo) - agora <= 3 * DIA);
   if (urgentes.length) acoes.push({ tipo: 'tarefa', ...urgentes[0], outras: urgentes.length - 1 });
   const conversas = estado.email === true ? estado.espera?.itens || [] : [];

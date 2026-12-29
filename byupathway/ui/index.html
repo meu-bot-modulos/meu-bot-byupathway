@@ -21,6 +21,16 @@
   <p id="dica" class="nota" hidden>Antes, abra o Navegador do meu-bot e ligue o 🤖. O módulo só lê: a sua senha não passa por ele.</p>
   <section id="fazer" hidden aria-label="O que fazer agora"></section>
   <section id="agora" hidden></section>
+  <section id="reuniao" hidden>
+    <h2>Sua reunião</h2>
+    <div id="encontro" hidden></div>
+    <form id="colar" hidden>
+      <label for="cartao">Cole aqui a reunião do portal</label>
+      <p class="nota">Copie o cartão com o dia, o horário e o fuso. Para entrar por aqui, cole também o link do Zoom, que abre em Entrar na Reunião.</p>
+      <textarea id="cartao" rows="5" maxlength="1500" placeholder="Quarta-feira 19:00 - 20:00, (GMT-03:00) Brasília"></textarea>
+      <div class="linha"><button>Guardar a reunião</button><button id="desistir" class="leve" type="button" hidden>Cancelar</button></div>
+    </form>
+  </section>
   <section id="email" hidden>
     <h2>E-mail da faculdade</h2>
     <p id="email-texto"></p><ul id="mensagens"></ul>
