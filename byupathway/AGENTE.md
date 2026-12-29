@@ -20,6 +20,9 @@ Tudo é só leitura: não envie tarefa, não faça matrícula, não pague e não
 
 `estado` traz em `acoes` o que a pessoa deve fazer agora, em ordem: comece por ela. Espera de resposta vem sem o nome de quem.
 
+O pagamento é da pessoa: `estado` pode trazer a ação `pagar`, sem o valor. Indique o botão **Abrir o pagamento** e não pague nem
+preencha cartão por ela.
+
 A reunião acadêmica a pessoa cola na página, em **Sua reunião**. Se ela pedir a você, passe o cartão copiado (com o link do Zoom)
 pela entrada de `node cli.mjs reuniao`, nunca como argumento. `estado` mostra quando é a próxima, sem o link e sem com quem.
 

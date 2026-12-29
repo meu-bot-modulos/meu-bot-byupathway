@@ -65,20 +65,32 @@ test('a reunião sobe para o topo a 24 horas dela, e o link não sai do disco', 
   const ver = quando => { const t = Date.parse(quando), r = resumo(e, t); assert.ok(!JSON.stringify([r, proximasAcoes(r, e, undefined, t)]).includes('zoom')); return proximasAcoes(r, e, undefined, t)[0]; };
   assert.equal(ver('2027-01-05T20:00:00Z').tipo, 'emdia'); assert.deepEqual([ver('2027-01-05T23:00:00Z').tipo, ver('2027-01-05T23:00:00Z').agora], ['encontro', false]); assert.equal(ver('2027-01-06T22:30:00Z').agora, true); assert.equal(ver('2027-01-06T23:30:00Z').tipo, 'emdia');
 });
+test('a conta: o coletor entende os valores do portal, sem levar o histórico', () => {
+  const ler = (saldo, pend) => { const e = t => ({ textContent: t }), document = { querySelector: () => saldo && e(saldo), querySelectorAll: () => pend.map(e) }; return JSON.parse(new Function('document', `return ${l('byupathway/coletar/conta.js').trim().replace(/^\/\/.*\n/gm, '')}`)(document)); };
+  assert.deepEqual(ler(' R$0,00 ', ['R$1.420,00', '(R$210,00)']), { tipo: 'conta', moeda: 'R$', saldo: 0, pendente: 1210, desconto: 210 });
+  assert.deepEqual(ler('$1,234.50', []), { tipo: 'conta', moeda: '$', saldo: 1234.5, pendente: 0, desconto: 0 }); assert.equal(ler('(R$5,10)', []).saldo, -5.1);
+  assert.ok(ler(null, []).erro); assert.ok(ler('--', []).erro);
+});
+test('pagamento: saldo vira ação; previsto não; sem leitura no bloco, lembra de conferir', () => {
+  const t = Date.parse('2027-01-10T00:00:00Z'), aula = { nome: 'x', codigo: 'PC102', inicio: '2027-01-04T07:00:00Z', fim: '2027-02-20T00:00:00Z', feitas: 0, atividades: 1, nota: null, conceito: '', tarefas: [] };
+  const ver = (conta, pagoEm, cursos = [aula]) => proximasAcoes(resumo({ portal: PORTAL, canvas: { cursos }, conta }, t), { pagoEm }, undefined, t).find(a => a.tipo === 'pagar'), c = (saldo, em = '2027-01-09T00:00:00Z') => ({ moeda: 'R$', saldo, pendente: 0, desconto: 0, em });
+  assert.deepEqual(ver(c(210)), { tipo: 'pagar', valor: 210, moeda: 'R$' }); assert.equal(ver(c(210), '2027-01-09T01:00:00Z'), undefined, 'já paguei'); assert.equal(ver(c(210), '2027-01-08T00:00:00Z').valor, 210, 'a leitura depois ainda mostra saldo');
+  assert.equal(ver(c(0)), undefined); assert.equal(ver(c(-5)), undefined); assert.deepEqual(ver(c(0, '2026-12-28T00:00:00Z')), { tipo: 'pagar', valor: null }); assert.equal(ver(undefined).valor, null); assert.equal(ver(undefined, '2027-01-05T00:00:00Z'), undefined); assert.equal(ver(undefined, undefined, []), undefined);
+});
 test('o que fazer agora: a ordem, e nunca vazio', () => {
   const hoje = Date.parse('2026-12-29T00:00:00Z'), d = n => new Date(hoje - n * 864e5).toISOString();
   const tarefa = (nome, prazo) => ({ nome, prazo }), aula = { nome: 'x', codigo: 'PC103', inicio: d(20), fim: d(-20), feitas: 0, atividades: 1, nota: null, conceito: '', tarefas: [tarefa('longe', d(-9)), tarefa('perto', d(-2)), tarefa('atrasada', d(1))] };
   const rep = { ...PORTAL, materias: [...PORTAL.materias, { ...mat('PC101', 3, 0), periodo: '27B1' }, { ...mat('CSEPC110', 2, 0), periodo: '27B1' }] }, espera = { sal: 's', itens: [{ codigo: 'a', em: d(8), estado: 'esperando' }, { codigo: 'b', em: d(1), estado: 'respondida' }, { codigo: 'c', em: d(1), estado: 'dispensada' }, { codigo: 'd', em: d(1), estado: 'lida' }] };
   const ver = (e, nomes) => proximasAcoes(resumo(e, hoje), e, nomes, hoje);
   const tudo = ver({ portal: rep, canvas: { cursos: [aula] }, email: true, espera }, new Map([['a', { para: 'Ana', assunto: 'Oi' }]]));
-  assert.deepEqual(tudo.map(a => a.tipo), ['repetida', 'tarefa', 'respondeu', 'reuniao', 'esperando']);
-  assert.equal(tudo[1].nome, 'atrasada'); assert.equal(tudo[1].atrasada, true); assert.equal(tudo[1].outras, 1); assert.equal(tudo[4].para, 'Ana'); assert.equal(tudo[4].demora, true); assert.equal(tudo[4].dias, 8);
+  assert.deepEqual(tudo.map(a => a.tipo), ['repetida', 'tarefa', 'pagar', 'respondeu', 'reuniao', 'esperando']);
+  assert.equal(tudo[1].nome, 'atrasada'); assert.equal(tudo[1].atrasada, true); assert.equal(tudo[1].outras, 1); assert.equal(tudo[5].para, 'Ana'); assert.equal(tudo[5].demora, true); assert.equal(tudo[5].dias, 8);
   assert.deepEqual(ver({ portal: PORTAL }).map(a => [a.tipo, a.codigo]), [['matricula', 'PC102']]);
   assert.deepEqual(ver({ portal: PORTAL, email: false, espera }).map(a => a.tipo), ['matricula'], 'desligado não mostra conversa');
   const certa = { portal: { ...PORTAL, materias: [...PORTAL.materias.slice(0, 2), { ...mat('PC102', 3, 0), periodo: '27B1' }] } };
   assert.deepEqual(ver(certa).map(a => a.tipo), ['reuniao']); assert.deepEqual(ver({ ...certa, reuniao: ['2026-6'] }).map(a => a.tipo), ['reuniao'], 'a escolha vale para o bloco dela');
   const emDia = ver({ ...certa, reuniao: ['2027-1'] }); assert.equal(emDia[0].tipo, 'emdia'); assert.deepEqual(emDia[0].proximo.bloco, { ano: 2027, numero: 1 });
-  assert.equal(ver({ portal: PORTAL, canvas: { cursos: [{ ...aula, tarefas: [tarefa('longe', d(-9))] }] } })[0].proximo.nome, 'longe'); assert.deepEqual(ver({}), []);
+  assert.equal(ver({ portal: PORTAL, conta: { moeda: 'R$', saldo: 0, pendente: 0, desconto: 0, em: d(0) }, canvas: { cursos: [{ ...aula, tarefas: [tarefa('longe', d(-9))] }] } })[0].proximo.nome, 'longe'); assert.deepEqual(ver({}), []);
 });
 test('de quem falta resposta: chega pela conversa, dispensa, reabre e vence em 14 dias', () => {
   const agora = Date.parse('2026-12-29T00:00:00Z'), d = n => new Date(agora - n * 864e5).toISOString(), um = o => cruzar({ agora, ...o }).map(x => x.estado);
@@ -168,6 +180,10 @@ test('o botão da página lê o portal e o Canvas, espera o login e só aceita p
   for (const [extra, aviso] of [[{ emailFechado: true }, /Entre no e-mail/], [{ email: { erro: 'mudou' } }, /Não consegui/]]) { const r = await rodar({ ...c, ...extra }); assert.match(r.email.aviso, aviso); assert.equal(r.leitura.erro, null); assert.equal(r.progresso.concluidos, 5); assert.equal(r.email.mensagens, undefined); assert.equal(log().at(-1), 'fechar 7'); }
   assert.equal(await post('/api/email', { ligado: false }), 200); assert.deepEqual((await estado()).email, { ligado: false }); assert.ok(!/espera|codigo": "[0-9a-f]{24}/.test(disco()), 'desligar apaga as conversas');
   assert.equal(await post('/api/abrir', { lugar: 'email' }), 200); assert.equal(log().at(-1), 'outlook');
+  // A conta: sem ela a leitura vale; com ela, o valor vai à página e não ao chat.
+  assert.equal((await estado()).conta, null); const comConta = await rodar({ logado: true, portal: PORTAL, canvas, conta: { tipo: 'conta', moeda: 'R$', saldo: 987.65, pendente: 0, desconto: 0, cartao: '4111' } });
+  assert.equal(comConta.conta.saldo, 987.65); assert.equal(comConta.acoes[0].valor, 987.65); assert.ok(!disco().includes('4111')); assert.match(chat(), /"pagar"/); assert.ok(!chat().includes('987')); assert.equal((await rodar({ logado: true, portal: PORTAL, canvas })).conta.saldo, 987.65, 'falha não apaga');
+  assert.equal(await post('/api/paguei', {}, { origin: 'http://127.0.0.1:1' }), 403); assert.equal(await post('/api/paguei'), 200); assert.ok(!(await estado()).acoes.some(x => x.tipo === 'pagar')); assert.equal(await post('/api/abrir', { lugar: 'conta' }), 200);
   // A reunião: sem matéria não guarda; com ela, a página sabe quando é e o link abre sem aparecer no que ela ou o chat leem.
   assert.equal(await post('/api/encontro', { texto: CARTAO }), 400); assert.equal(await post('/api/abrir', { lugar: 'encontro' }), 400);
   const cedo = new Date(Date.now() - 5 * 864e5).toISOString(), tarde = new Date(Date.now() + 30 * 864e5).toISOString();

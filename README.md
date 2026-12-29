@@ -18,7 +18,9 @@ No app, abra **Módulos › Meus módulos**, cole `meu-bot-modulos/meu-bot-byupa
 
 As fases depois do PathwayConnect vêm do plano oficial do curso, em `byupathway/planos/` (por enquanto, Desenvolvimento de Software, catálogo 2026). A pessoa escolhe o curso na página.
 
-**O que fazer agora** é o primeiro cartão e nunca fica vazio: matrícula repetida, reunião nas próximas 24 horas, atividade atrasada ou perto de vencer, resposta que chegou, escolha da reunião acadêmica, próxima matrícula e de quem falta resposta, nessa ordem. Sem nada pendente, mostra a próxima data.
+**O que fazer agora** é o primeiro cartão e nunca fica vazio: matrícula repetida, reunião nas próximas 24 horas, atividade atrasada ou perto de vencer, saldo a pagar, resposta que chegou, escolha da reunião acadêmica, próxima matrícula e de quem falta resposta, nessa ordem. Sem nada pendente, mostra a próxima data.
+
+**Pagamento**: a leitura também vê, em Informações da Conta, o saldo e as cobranças pendentes, já com o desconto. Antes de o bloco começar, mostra o valor previsto; quando a cobrança é lançada, o lembrete sobe para O que fazer agora, com **Abrir o pagamento** e **Já paguei**, que o esconde até a próxima leitura. **Pedir ou renovar o desconto** abre a página certa do portal. O módulo nunca paga, não lê cartão nem o histórico, e os valores não aparecem no que o chat consulta.
 
 **Sua reunião**: a pessoa copia o cartão da reunião no portal (dia, horário e fuso) e o link do Zoom e cola na página. O módulo mostra a próxima, no fuso de quem lê, com **Entrar na reunião**; a partir de 24 horas antes, ela sobe para O que fazer agora. Vale até o fim do bloco. O link fica só em `~/.local/share/meu-bot-byupathway` e não aparece no que o chat consulta. O lembrete é só na página: não há notificação.
 

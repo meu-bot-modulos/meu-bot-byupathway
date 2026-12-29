@@ -32,6 +32,10 @@ const LIMPAR = {
     if (!p.programa || !p.total) throw new Error('A leitura do portal veio vazia. Abra a Auditoria de Progresso Acadêmico e tente de novo.');
     return p;
   },
+  conta: d => {
+    if (![d.saldo, d.pendente].every(Number.isFinite)) throw new Error('A leitura da conta veio vazia.');
+    return { moeda: texto(d.moeda, 6), saldo: d.saldo, pendente: numero(d.pendente), desconto: numero(d.desconto) };
+  },
   canvas: d => ({ cursos: lista(d.cursos, c => ({ nome: texto(c?.nome), codigo: texto(c?.codigo, 20), inicio: data(c?.inicio), fim: data(c?.fim), feitas: numero(c?.feitas), atividades: numero(c?.atividades), nota: nulo(c?.nota), conceito: texto(c?.conceito, 12), tarefas: lista(c?.tarefas, t => ({ nome: texto(t?.nome), prazo: data(t?.prazo) }), 12).filter(t => t.prazo) })) }),
 };
 
@@ -44,7 +48,7 @@ export function guardar(bruto) {
   }
   if (!d || typeof d !== 'object') throw new Error('A leitura veio vazia.');
   if (d.erro) throw new Error(texto(d.erro, 300));
-  if (!Object.hasOwn(LIMPAR, d.tipo)) throw new Error('A leitura precisa vir de coletar/portal.js ou coletar/canvas.js.');
+  if (!Object.hasOwn(LIMPAR, d.tipo)) throw new Error('A leitura precisa vir de coletar/portal.js, coletar/conta.js ou coletar/canvas.js.');
   const estado = { ...ler(), [d.tipo]: { ...LIMPAR[d.tipo](d), em: new Date().toISOString() } };
   gravar(estado);
   return d.tipo;
@@ -97,6 +101,8 @@ export function guardarReuniao(texto) {
   const vale = a ? { de: null, ate: dia(a.fim) } : { de: dia(m.inicio), ate: dia(m.fim) || new Date(Date.UTC(m.bloco.ano, 2 * m.bloco.numero, 0)).toISOString().slice(0, 10) };
   gravar({ ...estado, encontro: { ...e, ...vale }, ...(a ? {} : { reuniao: [nomeBloco(m.bloco)] }) });
 }
+/** "Já paguei": o lembrete some até a próxima leitura da conta, que diz se o portal já recebeu. */
+export function jaPaguei() { gravar({ ...ler(), pagoEm: new Date().toISOString() }); }
 export function apagarReuniao() { const { encontro, ...resto } = ler(); gravar(resto); }
 export const linkDaReuniao = () => ler().encontro?.link || '';
 const nomeBloco = b => `${b.ano}-${b.numero}`;
@@ -179,6 +185,7 @@ export function resumo(estado = ler(), agora = Date.now()) {
     progresso: { nome: plano?.nome || p.programa, comPlano: Boolean(plano), total: somar(fases, f => f.total), concluidos: somar(fases, f => f.concluidos), portal: corrigir ? { mostra: p.concluidosNoPortal, certo: atual.concluidos } : null, fases },
     agora: aberto.map(({ inicio, ...c }) => ({ ...c, tarefas: c.tarefas.map(t => ({ ...t, atrasada: Date.parse(t.prazo) < agora })) })),
     matriculas, encontro: verEncontro(estado.encontro, agora), reuniao: noPathwayConnect, // no PathwayConnect a reunião acadêmica é obrigatória
+    conta: estado.conta || null, blocoDesde: aberto.map(c => c.inicio).sort()[0] || null,
     planos: cursosComPlano, plano: estado.plano ?? null, proxima, em: p.em, canvasEm: estado.canvas?.em || null,
   };
 }
@@ -200,6 +207,10 @@ export function proximasAcoes(r = resumo(), estado = ler(), nomes = new Map(), a
   if (r.encontro && Date.parse(r.encontro.inicio) - agora <= DIA) acoes.push({ tipo: 'encontro', ...r.encontro, agora: Date.parse(r.encontro.inicio) <= agora });
   const tarefas = r.agora.flatMap(c => c.tarefas).sort((a, b) => Date.parse(a.prazo) - Date.parse(b.prazo)), urgentes = tarefas.filter(t => Date.parse(t.prazo) - agora <= 3 * DIA);
   if (urgentes.length) acoes.push({ tipo: 'tarefa', ...urgentes[0], outras: urgentes.length - 1 });
+  // Saldo a pagar; ou, se a conta não foi lida desde que o bloco começou, o lembrete de conferir. "Já paguei" cala os dois.
+  const c = r.conta, lida = Date.parse(c?.em) || 0, pago = Date.parse(estado.pagoEm) || 0, desde = Date.parse(r.blocoDesde) || Infinity;
+  if (c?.saldo > 0 && pago < lida) acoes.push({ tipo: 'pagar', valor: c.saldo, moeda: c.moeda });
+  else if (!(c?.saldo > 0) && lida < desde && desde <= agora && pago < desde) acoes.push({ tipo: 'pagar', valor: null });
   const conversas = estado.email === true ? estado.espera?.itens || [] : [];
   const conversa = (tipo, x) => ({ tipo, codigo: x.codigo, em: x.em, dias: Math.max(0, Math.floor((agora - Date.parse(x.em)) / DIA)), ...nomes.get(x.codigo) });
   for (const x of conversas) if (x.estado === 'respondida') acoes.push(conversa('respondeu', x));
