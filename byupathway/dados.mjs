@@ -2,7 +2,7 @@
 // A reunião é a pessoa quem cola: o link dela fica só neste arquivo e não vai ao chat.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 
-import { entender, proximo } from './encontro.mjs'; import { DEMORA, DIA, codigoDe, cruzar } from './espera.mjs';
+import { entender, proximo } from './encontro.mjs'; import { DEMORA, DIA, codigoDe, cruzar } from './espera.mjs'; import { RITMO, RITMOS, prever, ultimoBloco } from './previsao.mjs';
 
 const PASTA = process.env.BYUPATHWAY_DIR || path.join(os.homedir(), '.local/share/meu-bot-byupathway');
 const ARQ = path.join(PASTA, 'estado.json');
@@ -63,6 +63,12 @@ const lerPlano = id => (planos().includes(id) ? JSON.parse(fs.readFileSync(path.
 export function escolherPlano(id) {
   if (id !== 'nenhum' && !planos().includes(id)) throw new Error(`use um destes: ${[...planos(), 'nenhum'].join(', ')}`);
   gravar({ ...ler(), plano: id === 'nenhum' ? null : id });
+}
+
+/** Quantos créditos por bloco a pessoa pretende fazer: só muda a previsão. */
+export function escolherRitmo(creditos) {
+  if (!RITMOS.includes(creditos)) throw new Error(`Escolha ${RITMOS.join(', ')} créditos por bloco.`);
+  gravar({ ...ler(), ritmo: creditos });
 }
 
 /** Ver os e-mails novos é escolha da pessoa e vem desligado. Aqui fica só a escolha: as mensagens nunca vão para o disco. */
@@ -180,9 +186,10 @@ export function resumo(estado = ler(), agora = Date.now()) {
   if (plano && !noPathwayConnect) { const f = fases.find(x => x.concluidos < x.total); if (f) f.agora = true; }
   for (const f of fases) { f.estado = f.total ? estadoDaFase(f) : 'falta'; delete f.agora; }
 
+  const ritmo = RITMOS.includes(estado.ritmo) ? estado.ritmo : RITMO, fim = plano ? prever(fases, { depoisDe: ultimoBloco(agora, matriculas), ritmo }) : null;
   const proxima = fases.flatMap(f => f.materias).find(m => m.estado === 'falta') || null;
   return {
-    progresso: { nome: plano?.nome || p.programa, comPlano: Boolean(plano), total: somar(fases, f => f.total), concluidos: somar(fases, f => f.concluidos), portal: corrigir ? { mostra: p.concluidosNoPortal, certo: atual.concluidos } : null, fases },
+    progresso: { nome: plano?.nome || p.programa, comPlano: Boolean(plano), total: somar(fases, f => f.total), concluidos: somar(fases, f => f.concluidos), portal: corrigir ? { mostra: p.concluidosNoPortal, certo: atual.concluidos } : null, fases, previsao: fim && { fim, ritmo, ritmos: RITMOS } },
     agora: aberto.map(({ inicio, ...c }) => ({ ...c, tarefas: c.tarefas.map(t => ({ ...t, atrasada: Date.parse(t.prazo) < agora })) })),
     matriculas, encontro: verEncontro(estado.encontro, agora), reuniao: noPathwayConnect, // no PathwayConnect a reunião acadêmica é obrigatória
     conta: estado.conta || null, blocoDesde: aberto.map(c => c.inicio).sort()[0] || null,

@@ -18,6 +18,8 @@ Tudo é só leitura: não envie tarefa, não faça matrícula, não pague e não
 5. `node cli.mjs estado` mostra o que a página vai mostrar. Diga à pessoa, em uma ou duas frases, quanto falta e qual é o
    próximo passo, e apague os dois arquivos.
 
+`quando` e `previsao` em `progresso` são estimativas do módulo, não datas do portal: diga isso ao citá-las.
+
 `estado` traz em `acoes` o que a pessoa deve fazer agora, em ordem: comece por ela. Espera de resposta vem sem o nome de quem.
 
 O pagamento é da pessoa: `estado` pode trazer a ação `pagar`, sem o valor. Indique o botão **Abrir o pagamento** e não pague nem

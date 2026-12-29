@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-import { proximasAcoes, resumo } from '../byupathway/dados.mjs'; import { cruzar } from '../byupathway/espera.mjs'; import { entender, proximo } from '../byupathway/encontro.mjs';
+import { proximasAcoes, resumo } from '../byupathway/dados.mjs'; import { cruzar } from '../byupathway/espera.mjs'; import { entender, proximo } from '../byupathway/encontro.mjs'; import { prever, ultimoBloco } from '../byupathway/previsao.mjs';
 const R = fileURLToPath(new URL('..', import.meta.url)), l = f => fs.readFileSync(path.join(R, f), 'utf8'), P = 18895;
 
 const mat = (codigo, creditos, ganhos, nota = '') => ({ codigo, nome: codigo, creditos, ganhos, nota, periodo: '' });
@@ -76,6 +76,15 @@ test('pagamento: saldo vira ação; previsto não; sem leitura no bloco, lembra 
   const ver = (conta, pagoEm, cursos = [aula]) => proximasAcoes(resumo({ portal: PORTAL, canvas: { cursos }, conta }, t), { pagoEm }, undefined, t).find(a => a.tipo === 'pagar'), c = (saldo, em = '2027-01-09T00:00:00Z') => ({ moeda: 'R$', saldo, pendente: 0, desconto: 0, em });
   assert.deepEqual(ver(c(210)), { tipo: 'pagar', valor: 210, moeda: 'R$' }); assert.equal(ver(c(210), '2027-01-09T01:00:00Z'), undefined, 'já paguei'); assert.equal(ver(c(210), '2027-01-08T00:00:00Z').valor, 210, 'a leitura depois ainda mostra saldo');
   assert.equal(ver(c(0)), undefined); assert.equal(ver(c(-5)), undefined); assert.deepEqual(ver(c(0, '2026-12-28T00:00:00Z')), { tipo: 'pagar', valor: null }); assert.equal(ver(undefined).valor, null); assert.equal(ver(undefined, '2027-01-05T00:00:00Z'), undefined); assert.equal(ver(undefined, undefined, []), undefined);
+});
+test('previsão: na ordem do plano, dentro do ritmo, sem duas da mesma área juntas', () => {
+  const m = (codigo, creditos, estado = 'falta') => ({ codigo, creditos, concluidos: 0, estado }), b = (ano, numero) => ({ ano, numero });
+  const fases = [{ materias: [m('PC101', 3, 'feita'), m('PC103', 1), m('CSEPC110', 2)] }, { materias: [m('WDD130', 2), m('WDD131', 2), m('REL1A', 1), m('REL1B', 1), m('MATH1', 3)] }, { materias: [m('X', 1, 'feita')] }];
+  assert.deepEqual(prever(fases, { depoisDe: b(2027, 5), ritmo: 5 }), b(2028, 3));
+  assert.deepEqual(fases.map(f => f.materias.map(x => x.quando && `${x.quando.ano}-${x.quando.numero}`)), [[undefined, '2027-6', '2027-6'], ['2028-1', '2028-2', '2028-1', '2028-2', '2028-3'], [undefined]]); // MATH1 não cabe com as outras
+  assert.equal(prever([{ materias: [] }], { depoisDe: b(2027, 1) }), null); assert.deepEqual(ultimoBloco(Date.parse('2026-12-28'), [{ bloco: b(2027, 1) }]), b(2027, 1)); assert.deepEqual(ultimoBloco(Date.parse('2027-03-10'), []), b(2027, 2));
+  const estado = { portal: PORTAL, plano: 'desenvolvimento-de-software' }, t = Date.parse('2026-12-29'), r = ritmo => resumo({ ...estado, ritmo }, t).progresso, x = r(undefined);
+  assert.equal(x.previsao.ritmo, 5); assert.equal(r(99).previsao.ritmo, 5); assert.ok(r(3).previsao.fim.ano > r(6).previsao.fim.ano); assert.ok(x.fases.every(f => f.materias.every(y => (y.estado === 'falta') === Boolean(y.quando)))); assert.equal(resumo({ portal: PORTAL }, t).progresso.previsao, null);
 });
 test('o que fazer agora: a ordem, e nunca vazio', () => {
   const hoje = Date.parse('2026-12-29T00:00:00Z'), d = n => new Date(hoje - n * 864e5).toISOString();
@@ -192,5 +201,6 @@ test('o botão da página lê o portal e o Canvas, espera o login e só aceita p
   const comReuniao = await estado(); assert.equal(comReuniao.encontro.temLink, true); assert.equal(comReuniao.encontro.com, 'Ana Souza e Rui Souza'); assert.ok(!/zoom|segredo/.test(JSON.stringify(comReuniao) + chat())); assert.ok(!chat().includes('Ana Souza'));
   assert.equal(await post('/api/abrir', { lugar: 'encontro' }), 200); assert.equal(log().at(-1), 'abrir nova'); assert.equal(await post('/api/encontro', { apagar: true }), 200); assert.equal((await estado()).encontro, null); assert.ok(!disco().includes('zoom'));
   assert.equal(await post('/api/plano', { id: '../x' }), 400); assert.equal(await post('/api/plano', { id: 'desenvolvimento-de-software' }), 200); assert.equal((await estado()).progresso.comPlano, true);
+  assert.equal(await post('/api/ritmo', { creditos: 50 }), 400); assert.equal(await post('/api/ritmo', { creditos: 6 }), 200); assert.equal((await estado()).progresso.previsao.ritmo, 6);
   assert.equal(await post('/api/abrir', { lugar: 'https://x' }), 400); assert.equal(await post('/api/abrir', { lugar: 'portal' }), 200); assert.equal(await post('/api/abrir', { lugar: 'matricula' }), 200); assert.equal(log().at(-1), 'abrir nova');
 });
