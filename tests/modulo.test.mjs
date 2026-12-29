@@ -27,6 +27,21 @@ test('matéria em andamento: prazos e atraso; a do bloco passado não aparece', 
   assert.equal(r.progresso.fases[0].materias.find(e => e.codigo === 'PC102').estado, 'agora'); assert.equal(r.proxima.codigo, 'PC103');
 });
 
+test('matrícula feita aparece antes do bloco; a de matéria já concluída vira aviso', () => {
+  const com = (codigo, periodo, extra = {}) => ({ ...PORTAL, materias: [...PORTAL.materias.filter(m => m.codigo !== codigo || m.ganhos), { ...mat(codigo, 3, 0), periodo, ...extra }] }), hoje = Date.parse('2026-12-29T00:00:00Z');
+  const certa = resumo({ portal: com('PC102', '27B1') }, hoje);
+  assert.deepEqual(certa.matriculas.map(m => [m.codigo, m.bloco, m.repetida]), [['PC102', { ano: 2027, numero: 1 }, null]]); assert.equal(certa.reuniao, true);
+  assert.equal(certa.progresso.fases[0].materias.find(m => m.codigo === 'PC102').estado, 'matriculada'); assert.equal(certa.proxima.codigo, 'PC103'); assert.equal(certa.progresso.concluidos, 5);
+  const repetida = resumo({ portal: com('PC101', '27B1') }, hoje);
+  assert.deepEqual(repetida.matriculas[0].repetida, { nota: 'A' }); assert.equal(repetida.proxima.codigo, 'PC102'); assert.equal(repetida.progresso.concluidos, 5);
+  assert.equal(repetida.progresso.fases[0].materias.find(m => m.codigo === 'PC101').estado, 'feita');
+  for (const p of [com('PC102', '25B1'), com('PC102', ''), com('PC102', '27B1', { nota: 'F' }), com('PC102', '15941')]) assert.deepEqual(resumo({ portal: p }, hoje).matriculas, []);
+  const curso = { nome: 'x', codigo: 'PC 102-PT', inicio: '2027-01-04T00:00:00Z', fim: '2027-02-20T00:00:00Z', feitas: 0, atividades: 1, nota: null, conceito: '', tarefas: [] }, canvas = { cursos: [curso] };
+  assert.equal(resumo({ portal: com('PC102', '27B1'), canvas }, hoje).matriculas[0].inicio, curso.inicio);
+  const comecou = resumo({ portal: com('PC102', '27B1'), canvas }, Date.parse('2027-01-10T00:00:00Z')); assert.equal(comecou.agora.length, 1); assert.deepEqual(comecou.matriculas, []);
+  for (const dia of ['2027-02-22', '2027-03-02']) assert.deepEqual(resumo({ portal: com('PC102', '27B1'), canvas }, Date.parse(dia)).matriculas, [], 'bloco terminado, esperando a nota');
+});
+
 test('com o plano do curso: vai até o bacharelado, e a matéria adiantada entra na fase dela', () => {
   const canvas = { cursos: [{ nome: 'x', codigo: 'REL275A-PT', inicio: '2026-01-01T00:00:00Z', fim: '2026-02-01T00:00:00Z', feitas: 1, atividades: 1, nota: 100, conceito: 'Pass', tarefas: [] }, { nome: 'y', codigo: 'REL275B-PT', inicio: '2026-01-01T00:00:00Z', fim: '2026-02-01T00:00:00Z', feitas: 0, atividades: 1, nota: 10, conceito: 'Fail', tarefas: [] }] };
   const { progresso: p, proxima } = resumo({ portal: PORTAL, canvas, plano: 'desenvolvimento-de-software' }, Date.parse('2026-06-01T00:00:00Z'));
@@ -96,5 +111,5 @@ test('o botão da página lê o portal e o Canvas, espera o login e só aceita p
   assert.equal(await post('/api/email', { ligado: false }), 200); assert.deepEqual((await estado()).email, { ligado: false });
   assert.equal(await post('/api/abrir', { lugar: 'email' }), 200); assert.equal(log().at(-1), 'outlook');
   assert.equal(await post('/api/plano', { id: '../x' }), 400); assert.equal(await post('/api/plano', { id: 'desenvolvimento-de-software' }), 200); assert.equal((await estado()).progresso.comPlano, true);
-  assert.equal(await post('/api/abrir', { lugar: 'https://x' }), 400); assert.equal(await post('/api/abrir', { lugar: 'portal' }), 200); assert.equal(log().at(-1), 'abrir nova');
+  assert.equal(await post('/api/abrir', { lugar: 'https://x' }), 400); assert.equal(await post('/api/abrir', { lugar: 'portal' }), 200); assert.equal(await post('/api/abrir', { lugar: 'matricula' }), 200); assert.equal(log().at(-1), 'abrir nova');
 });

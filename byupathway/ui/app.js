@@ -2,7 +2,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, classe, texto) => { const e = document.createElement(tag); if (classe) e.className = classe; if (texto) e.textContent = texto; return e; };
 const cred = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'crédito' : 'créditos'}`;
 const dia = iso => new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const SITUACAO = { feita: 'Concluída', agora: 'Em andamento', falta: '' };
+const SITUACAO = { feita: 'Concluída', agora: 'Em andamento', matriculada: 'Matrícula feita', falta: '' };
 
 function etapa(e, proxima) {
   const li = el('li', e.estado), t = el('div', 'etapa');
@@ -20,6 +20,14 @@ function materiaDeAgora(c) {
   if (c.atividades) { const b = el('progress'); b.max = c.atividades; b.value = c.feitas; b.setAttribute('aria-label', `Atividades feitas em ${c.nome}`); d.append(b); }
   const ul = el('ul'); for (const t of c.tarefas) { const li = el('li', t.atrasada ? 'atrasada' : ''); li.append(el('span', '', t.nome), el('span', 'nota', t.atrasada ? `Atrasada: ${dia(t.prazo)}` : dia(t.prazo))); ul.append(li); }
   if (c.tarefas.length) d.append(ul);
+  return d;
+}
+
+const nomeDoBloco = b => `bloco ${b.numero} de ${b.ano}`;
+function matricula(m) {
+  const d = el('div', 'materia'); d.append(el('strong', 'destaque', m.nome));
+  d.append(el('p', 'nota', [m.codigo, cred(m.creditos), nomeDoBloco(m.bloco), m.inicio && `começa ${new Date(m.inicio).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}`].filter(Boolean).join(' · ')));
+  if (m.repetida) d.append(el('p', 'erro', `Você já concluiu esta matéria${m.repetida.nota ? ` com nota ${m.repetida.nota}` : ''}. Repetir não soma créditos. Se não foi de propósito, cancele no portal até o 8º dia do bloco: não há cobrança nem nota.`));
   return d;
 }
 
@@ -80,14 +88,21 @@ function pintar({ leitura, ...e }) {
   $('resta').textContent = [falta > 0 ? `Faltam ${cred(falta)}` : 'Você concluiu todos os créditos', fase >= 0 && `fase ${fase + 1} de ${p.fases.length}`].filter(Boolean).join(' · ');
   $('portal').hidden = p.portal === null;
   $('portal').textContent = p.portal === null ? '' : `O portal mostra ${p.portal.mostra} créditos nesta fase, mas são ${p.portal.certo}: ele soma duas vezes a matéria que você refez.`;
-  const a = $('agora'); a.replaceChildren(el('h2', '', e.agora.length ? 'Agora' : 'Próximo passo'));
+  const a = $('agora'); a.replaceChildren(el('h2', '', e.agora.length ? 'Agora' : e.matriculas.length ? 'Sua matrícula' : 'Próximo passo'));
   if (e.agora.length) a.append(...e.agora.map(materiaDeAgora), botaoAbrir('canvas', 'Abrir as aulas'));
-  else if (e.proxima) {
+  if (e.matriculas.length) {
+    if (e.agora.length) a.append(el('h2', 'depois', 'Sua matrícula'));
+    a.append(...e.matriculas.map(matricula));
+    const repetida = e.matriculas.some(m => m.repetida), certas = e.matriculas.some(m => !m.repetida);
+    if (certas) a.append(el('p', '', `${e.reuniao ? 'Escolha a sua reunião acadêmica, se ainda não tem uma: ela é obrigatória. ' : ''}O pagamento é depois que o bloco começa.`));
+    if (!certas && e.proxima) a.append(el('p', '', `A próxima do seu caminho é ${e.proxima.nome} (${e.proxima.codigo}).`));
+    const b = el('div', 'linha'); if (repetida) b.append(botaoAbrir('matricula', 'Corrigir a matrícula')); if (certas && e.reuniao) b.append(botaoAbrir('reunioes', 'Escolher a reunião')); if (b.children.length) a.append(b);
+  } else if (!e.agora.length && e.proxima) {
     a.append(el('strong', 'destaque', e.proxima.nome), el('p', 'nota', [e.proxima.codigo, cred(e.proxima.creditos)].filter(Boolean).join(' · ')));
-    a.append(el('p', '', `${e.canvasEm ? 'Você não tem matéria em andamento. ' : ''}Para continuar, faça a matrícula no portal.`), botaoAbrir('portal', 'Abrir o portal'));
+    a.append(el('p', '', `${e.canvasEm ? 'Você não tem matéria em andamento. ' : ''}No portal, escolha ${e.proxima.codigo || 'esta matéria'}: a lista também mostra as que você já concluiu.`), botaoAbrir('matricula', 'Fazer a matrícula'));
   }
-  a.hidden = !e.agora.length && !e.proxima;
-  let marcou = e.agora.length > 0;
+  a.hidden = !e.agora.length && !e.matriculas.length && !e.proxima;
+  let marcou = e.agora.length > 0 || e.matriculas.some(m => !m.repetida);
   const abertas = new Set([...document.querySelectorAll('#fases details[open]')].map(d => d.dataset.nome)), primeira = !$('fases').children.length;
   $('fases').replaceChildren(...p.fases.map(f => {
     const li = el('li', f.estado), cab = el('div', 'fase');

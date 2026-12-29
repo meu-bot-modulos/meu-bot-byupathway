@@ -4,7 +4,7 @@
   const txt = e => (e?.textContent || '').trim().replace(/\s+/g, ' '), num = s => Number(String(s).replace(',', '.')) || 0;
   const fim = (s, raiz = document) => raiz.querySelector(`[id$="${s}"]`);
   const linhas = t => [...(t?.rows || [])].slice(1).map(r => [...r.cells].map(txt)).filter(c => c.length >= 8);
-  const materia = c => ({ codigo: c[1], nome: c[2].replace(/ (Retaken|Retake of Course)$/, ''), creditos: num(c[4]), ganhos: num(c[5]), nota: c[6], periodo: c[7] });
+  const materia = c => ({ codigo: c[1], nome: c[2].replace(/ (Retaken|Retake of Course|Current Retake)$/, ''), creditos: num(c[4]), ganhos: num(c[5]), nota: c[6], periodo: c[7] });
   if (!fim('Dpa_CourseList1_dgCourse')) return JSON.stringify({ erro: 'A Auditoria de Progresso Acadêmico não está aberta nesta aba.' });
   const programa = txt(fim('ProgramDetails1_lblProgramVersion'));
   const grupos = linhas(document.querySelector('table[id$="dgCourseCategory"]'));

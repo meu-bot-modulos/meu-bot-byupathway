@@ -1,6 +1,6 @@
 {
   "name": "meu-bot-byupathway",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Acompanhamento da faculdade na BYU-Pathway (módulo do meu-bot).",
   "private": true,
   "type": "module",
