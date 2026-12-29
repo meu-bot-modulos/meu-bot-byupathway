@@ -157,7 +157,7 @@ function pintar({ leitura, ...e }) {
   const v = p.previsao; $('previsao').hidden = !v;
   if (v) {
     $('previsao-fim').textContent = `Previsão de terminar o curso: ${meses(v.fim)}`;
-    $('ritmo').replaceChildren(...v.ritmos.map(n => { const o = el('option', '', `Até ${n} créditos`); o.value = n; return o; })); $('ritmo').value = v.ritmo;
+    $('ritmo').replaceChildren(...v.ritmos.map(n => { const o = el('option', '', `Até ${n} créditos`); o.value = n; return o; })); $('ritmo').value = v.ritmo; $('adiantar').checked = v.adiantar;
   }
   pintarAcoes(e.acoes);
   const a = $('agora'), depois = e.agora.length > 0; a.replaceChildren();
@@ -200,6 +200,7 @@ $('colar').addEventListener('submit', async ev => {
   if (!falha) { $('cartao').value = ''; colando = false; ultimo = ''; await carregar(); } else $('erro').scrollIntoView({ block: 'center' });
 });
 $('desistir').addEventListener('click', () => { colando = false; ultimo = ''; carregar(); });
+$('adiantar').addEventListener('change', ev => { ultimo = ''; agir(ev.target, '/api/adiantar', { sim: ev.target.checked }); });
 $('ritmo').addEventListener('change', ev => { ultimo = ''; agir(ev.target, '/api/ritmo', { creditos: Number(ev.target.value) }); });
 $('trocar').addEventListener('click', async () => { trocando = true; ultimo = ''; await carregar(); $('plano').focus(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });

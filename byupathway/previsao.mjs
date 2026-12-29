@@ -6,25 +6,22 @@ const seguinte = b => (b.numero === 6 ? { ano: b.ano + 1, numero: 1 } : { ano: b
 const ordem = b => b.ano * 6 + b.numero;
 
 /**
- * Põe `quando` em cada matéria que falta e em cada fase, na ordem do plano: uma fase de cada vez, sem passar do ritmo e sem
- * duas matérias da mesma área no mesmo bloco, porque costumam ser em sequência. Devolve o bloco em que tudo termina.
+ * Põe `quando` em cada matéria que falta e em cada fase, na ordem do plano, sem passar do ritmo e sem duas matérias da mesma
+ * área no mesmo bloco, porque costumam ser em sequência. É uma fase de cada vez; com `adiantar`, o espaço que sobra no bloco
+ * recebe matérias das fases seguintes (durante a primeira, o PathwayConnect, só as de religião). Devolve o bloco do fim.
  */
-export function prever(fases, { depoisDe, ritmo = RITMO }) {
-  let b = depoisDe, fim = null;
-  for (const f of fases) {
-    const fila = f.materias.filter(m => m.estado === 'falta'); let ultimo = null;
-    while (fila.length) {
-      b = seguinte(b); let soma = 0; const areas = new Set();
-      for (let i = 0; i < fila.length;) {
-        const m = fila[i], c = m.creditos - m.concluidos, a = area(m.codigo), cabe = !areas.has(a) && (soma + c <= ritmo || !soma);
-        areas.add(a); // a que não coube também segura as seguintes da mesma área
-        if (cabe) { soma += c; m.quando = b; fila.splice(i, 1); } else i++;
-      }
-      ultimo = b;
+export function prever(fases, { depoisDe, ritmo = RITMO, adiantar = false }) {
+  const fila = fases.flatMap((f, fase) => f.materias.filter(m => m.estado === 'falta').map(m => ({ m, f, fase, a: area(m.codigo), c: m.creditos - m.concluidos })));
+  let b = depoisDe;
+  while (fila.length) {
+    b = seguinte(b); let soma = 0; const areas = new Set(), atual = fila[0].fase;
+    for (let i = 0; i < fila.length;) {
+      const x = fila[i], cabe = !areas.has(x.a) && (soma + x.c <= ritmo || !soma) && (x.fase === atual || (adiantar && (atual > 0 || x.a === 'REL')));
+      areas.add(x.a); // a que não coube também segura as seguintes da mesma área
+      if (cabe) { soma += x.c; x.m.quando = x.f.quando = b; fila.splice(i, 1); } else i++;
     }
-    if (ultimo) f.quando = fim = ultimo;
   }
-  return fim;
+  return b === depoisDe ? null : b;
 }
 /** O último bloco já ocupado: o de agora ou o da matrícula mais distante. */
 export const ultimoBloco = (agora, matriculas) => matriculas.reduce((x, m) => (ordem(m.bloco) > ordem(x) ? m.bloco : x), blocoDe(agora));

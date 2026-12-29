@@ -2,7 +2,7 @@
 //   pelo meu-bot: o instalar.sh sobe com MODULO_PAGINA_TOKEN e PORTA
 //   sozinho:      node byupathway/server.mjs
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
-import { apagarReuniao, dispensar, escolherEmail, escolherPlano, escolherRitmo, escolheuReuniao, guardarReuniao, jaPaguei, ler, proximasAcoes, resumo } from './dados.mjs'; import { abrir, cancelar, comecar, email, nomes, situacao } from './leitura.mjs';
+import { apagarReuniao, dispensar, escolherAdiantar, escolherEmail, escolherPlano, escolherRitmo, escolheuReuniao, guardarReuniao, jaPaguei, ler, proximasAcoes, resumo } from './dados.mjs'; import { abrir, cancelar, comecar, email, nomes, situacao } from './leitura.mjs';
 
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'ui');
 const PORTA = Number(process.env.PORTA || 8895), TOKEN_ARQ = process.env.MODULO_PAGINA_TOKEN || '';
@@ -23,6 +23,7 @@ const ACOES = {
   '/api/parar': () => { cancelar(); },
   '/api/plano': c => escolherPlano(c.id),
   '/api/ritmo': c => escolherRitmo(c.creditos),
+  '/api/adiantar': c => escolherAdiantar(c.sim),
   '/api/email': c => escolherEmail(c.ligado),
   '/api/dispensar': c => dispensar(c.codigo),
   '/api/reuniao': () => escolheuReuniao(),

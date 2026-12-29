@@ -65,7 +65,11 @@ export function escolherPlano(id) {
   gravar({ ...ler(), plano: id === 'nenhum' ? null : id });
 }
 
-/** Quantos créditos por bloco a pessoa pretende fazer: só muda a previsão. */
+/** Quantos créditos por bloco a pessoa pretende fazer, e se quer adiantar matérias da fase seguinte: só muda a previsão. */
+export function escolherAdiantar(sim) {
+  if (typeof sim !== 'boolean') throw new Error('Escolha adiantar ou não.');
+  gravar({ ...ler(), adiantar: sim });
+}
 export function escolherRitmo(creditos) {
   if (!RITMOS.includes(creditos)) throw new Error(`Escolha ${RITMOS.join(', ')} créditos por bloco.`);
   gravar({ ...ler(), ritmo: creditos });
@@ -186,10 +190,10 @@ export function resumo(estado = ler(), agora = Date.now()) {
   if (plano && !noPathwayConnect) { const f = fases.find(x => x.concluidos < x.total); if (f) f.agora = true; }
   for (const f of fases) { f.estado = f.total ? estadoDaFase(f) : 'falta'; delete f.agora; }
 
-  const ritmo = RITMOS.includes(estado.ritmo) ? estado.ritmo : RITMO, fim = plano ? prever(fases, { depoisDe: ultimoBloco(agora, matriculas), ritmo }) : null;
+  const ritmo = RITMOS.includes(estado.ritmo) ? estado.ritmo : RITMO, fim = plano ? prever(fases, { depoisDe: ultimoBloco(agora, matriculas), ritmo, adiantar: estado.adiantar === true }) : null;
   const proxima = fases.flatMap(f => f.materias).find(m => m.estado === 'falta') || null;
   return {
-    progresso: { nome: plano?.nome || p.programa, comPlano: Boolean(plano), total: somar(fases, f => f.total), concluidos: somar(fases, f => f.concluidos), portal: corrigir ? { mostra: p.concluidosNoPortal, certo: atual.concluidos } : null, fases, previsao: fim && { fim, ritmo, ritmos: RITMOS } },
+    progresso: { nome: plano?.nome || p.programa, comPlano: Boolean(plano), total: somar(fases, f => f.total), concluidos: somar(fases, f => f.concluidos), portal: corrigir ? { mostra: p.concluidosNoPortal, certo: atual.concluidos } : null, fases, previsao: fim && { fim, ritmo, ritmos: RITMOS, adiantar: estado.adiantar === true } },
     agora: aberto.map(({ inicio, ...c }) => ({ ...c, tarefas: c.tarefas.map(t => ({ ...t, atrasada: Date.parse(t.prazo) < agora })) })),
     matriculas, encontro: verEncontro(estado.encontro, agora), reuniao: noPathwayConnect, // no PathwayConnect a reunião acadêmica é obrigatória
     conta: estado.conta || null, blocoDesde: aberto.map(c => c.inicio).sort()[0] || null,

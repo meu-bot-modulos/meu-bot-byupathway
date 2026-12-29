@@ -18,7 +18,7 @@ No app, abra **Módulos › Meus módulos**, cole `meu-bot-modulos/meu-bot-byupa
 
 As fases depois do PathwayConnect vêm do plano oficial do curso, em `byupathway/planos/` (por enquanto, Desenvolvimento de Software, catálogo 2026). A pessoa escolhe o curso na página.
 
-**Previsão**: com o curso escolhido, cada matéria que falta e cada fase mostram os meses prováveis, e o topo do caminho, quando o curso termina. A pessoa escolhe de 3 a 6 créditos por bloco. É estimativa: seis blocos por ano, na ordem do plano, sem duas matérias da mesma área juntas; pré-requisitos e limites do portal não são conferidos.
+**Previsão**: com o curso escolhido, cada matéria que falta e cada fase mostram os meses prováveis, e o topo do caminho, quando o curso termina. A pessoa escolhe de 3 a 6 créditos por bloco e se quer adiantar matérias da fase seguinte no espaço que sobra (desligado por padrão; quem diz se pode é o portal). É estimativa: seis blocos por ano, na ordem do plano, sem duas matérias da mesma área juntas; pré-requisitos e limites do portal não são conferidos.
 
 **O que fazer agora** é o primeiro cartão e nunca fica vazio: matrícula repetida, reunião nas próximas 24 horas, atividade atrasada ou perto de vencer, saldo a pagar, resposta que chegou, escolha da reunião acadêmica, próxima matrícula e de quem falta resposta, nessa ordem. Sem nada pendente, mostra a próxima data.
 
