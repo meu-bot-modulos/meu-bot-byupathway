@@ -4,8 +4,8 @@
     {
       "id": "byupathway",
       "rotulo": "BYU-Pathway",
-      "descricao": "Para estudantes da BYU-Pathway ficarem em dia com a faculdade: o caminho do início ao fim, quanto falta, a matrícula, a matéria de agora e os prazos.",
-      "versao": "0.3.0",
+      "descricao": "Para estudantes da BYU-Pathway ficarem em dia com a faculdade: o caminho do início ao fim, quanto falta, a matrícula, a matéria de agora, os prazos, os e-mails novos e sempre o que fazer agora.",
+      "versao": "0.4.0",
       "pasta": "byupathway",
       "instalar": "instalar.sh",
       "desinstalar": "desinstalar.sh",
@@ -24,6 +24,7 @@
         "cuidados": [
           "Quem entra na conta é você, no Navegador do meu-bot. O módulo não pede nem guarda a senha.",
           "O módulo só lê. Matrícula, tarefas e pagamentos continuam no site da BYU-Pathway.",
+          "O e-mail da faculdade só é lido se você ligar a opção na página. O módulo vê quantos são novos, o assunto e quem enviou, e para quem você escreveu nos últimos 14 dias, para lembrar de quem falta resposta. Nomes e assuntos não são guardados nem passam ao agente. Ele não abre, não responde e não apaga mensagens.",
           "Os números são os da última leitura. Para decisões de matrícula, confira com o seu mentor."
         ],
         "texto": [

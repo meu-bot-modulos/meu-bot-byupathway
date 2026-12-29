@@ -19,7 +19,14 @@
   <p id="erro" class="erro" role="alert" hidden></p>
   <div class="pe"><button id="ler" type="button" hidden></button><p id="quando" class="nota"></p></div>
   <p id="dica" class="nota" hidden>Antes, abra o Navegador do meu-bot e ligue o 🤖. O módulo só lê: a sua senha não passa por ele.</p>
+  <section id="fazer" hidden aria-label="O que fazer agora"></section>
   <section id="agora" hidden></section>
+  <section id="email" hidden>
+    <h2>E-mail da faculdade</h2>
+    <p id="email-texto"></p><ul id="mensagens"></ul>
+    <label class="marca"><input id="email-ligado" type="checkbox"><span>Ver e-mails novos e respostas ao atualizar</span></label>
+    <p class="nota">O módulo vê o assunto e quem enviou os novos, e para quem você escreveu nos últimos 14 dias, para lembrar de quem falta resposta. Ele não abre, não responde e não apaga mensagens.</p>
+  </section>
   <form id="curso" hidden>
     <label for="plano">Qual curso você quer fazer?</label>
     <p class="nota">Com o curso, o caminho mostra todas as matérias até o diploma.</p>

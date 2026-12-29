@@ -22,8 +22,10 @@ summary .nota::after { content: " · ver matérias"; } details[open] summary .no
 .etapa { flex: 1 1 160px; } .etapa .nota { display: block; } .situacao { color: var(--sutil); } .feita > .situacao, .feita > details > summary .situacao { color: var(--ok); } .agora > .situacao, .agora > details > summary .situacao, .proxima .situacao, .matriculada > .situacao { color: var(--acao); font-weight: 600; }
 .materia { margin-bottom: 20px; } .materia li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 8px 0; border-top: 1px solid var(--linha); }
 .pe { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 20px; } .pe p { margin: 0; }
-#agora, #curso, #leitura { margin-top: 28px; padding: 16px; border: 1px solid var(--linha); border-radius: 12px; } #agora h2, #leitura h2 { margin-top: 0; }
-#agora > button, #agora > .linha { margin-top: 8px; } #agora .depois { margin-top: 24px; } .destaque { display: block; font-size: 1.15rem; line-height: 1.35; } .materia:last-of-type { margin-bottom: 8px; }
+#fazer, #agora, #curso, #leitura, #email { margin-top: 28px; padding: 16px; border: 1px solid var(--linha); border-radius: 12px; } #fazer h2, #agora h2, #leitura h2, #email h2 { margin-top: 0; }
+#agora > button, #agora > .linha { margin-top: 8px; } #agora .depois, #fazer .depois { margin-top: 24px; } #fazer { border: 2px solid var(--acao); } .acao .linha { margin-top: 12px; } .acao + .acao { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--linha); } #fazer .depois ~ .acao .destaque { font-size: 1rem; } .destaque { display: block; font-size: 1.15rem; line-height: 1.35; } .materia:last-of-type { margin-bottom: 8px; }
+#mensagens li { padding: 8px 0; border-top: 1px solid var(--linha); } #mensagens .nota { display: block; }
+.marca { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; } .marca input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--acao); }
 #curso label { font-weight: 600; } .linha { display: flex; flex-wrap: wrap; gap: 8px; } select { font: inherit; flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 8px; border: 1px solid var(--sutil); border-radius: 8px; background: var(--fundo); color: var(--texto); }
 #passos { margin: 8px 0 16px; } #passos li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; padding: 8px 0; border-top: 1px solid var(--linha); }
 #erro { margin: 20px 0 0; } #dica { margin-top: 12px; }

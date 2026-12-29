@@ -27,7 +27,7 @@ const nomeDoBloco = b => `bloco ${b.numero} de ${b.ano}`;
 function matricula(m) {
   const d = el('div', 'materia'); d.append(el('strong', 'destaque', m.nome));
   d.append(el('p', 'nota', [m.codigo, cred(m.creditos), nomeDoBloco(m.bloco), m.inicio && `começa ${new Date(m.inicio).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}`].filter(Boolean).join(' · ')));
-  if (m.repetida) d.append(el('p', 'erro', `Você já concluiu esta matéria${m.repetida.nota ? ` com nota ${m.repetida.nota}` : ''}. Repetir não soma créditos. Se não foi de propósito, cancele no portal até o 8º dia do bloco: não há cobrança nem nota.`));
+  if (m.repetida) d.append(el('p', 'erro', 'Você já concluiu esta matéria.'));
   return d;
 }
 
@@ -47,30 +47,64 @@ function botaoAbrir(lugar, texto) {
   return b;
 }
 
+const quandoFoi = dias => (dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} dias`);
+/** Cada ação vira título, explicação e botões. Os textos vêm todos daqui; do servidor vêm só os fatos. */
+const ACOES = {
+  repetida: a => ({ titulo: 'Corrija a sua matrícula', classe: 'erro', texto: `Você já concluiu ${a.nome} (${a.codigo})${a.nota ? ` com nota ${a.nota}` : ''}. Repetir não soma créditos. Se não foi de propósito, cancele no portal até o 8º dia do bloco: não há cobrança nem nota.${a.certa ? ` A próxima do seu caminho é ${a.certa.nome} (${a.certa.codigo}).` : ''}`, botoes: [['matricula', 'Corrigir a matrícula']] }),
+  tarefa: a => ({ titulo: a.nome, classe: a.atrasada ? 'erro' : '', texto: `${a.atrasada ? 'Atrasada' : 'Vence'}: ${dia(a.prazo)}${a.outras ? ` · e mais ${a.outras} por perto` : ''}`, botoes: [['canvas', 'Abrir as aulas']] }),
+  respondeu: a => ({ titulo: a.para ? `Leia a resposta de ${a.para}` : 'Leia a resposta que chegou', texto: a.assunto || 'Alguém respondeu a um e-mail seu.', botoes: [['email', 'Abrir o e-mail']] }),
+  reuniao: () => ({ titulo: 'Escolha a sua reunião acadêmica', texto: 'Ela é obrigatória no PathwayConnect. Se você já tem uma, é só marcar.', botoes: [['reunioes', 'Escolher a reunião'], ['/api/reuniao', 'Já escolhi']] }),
+  matricula: a => ({ titulo: `Faça a matrícula em ${a.nome}`, texto: `No portal, escolha ${a.codigo || 'esta matéria'} (${cred(a.creditos)}): a lista também mostra as que você já concluiu.`, botoes: [['matricula', 'Fazer a matrícula']] }),
+  esperando: a => ({ titulo: a.para ? `Esperando a resposta de ${a.para}` : 'Esperando uma resposta', texto: [a.assunto, `você escreveu ${quandoFoi(a.dias)}`].filter(Boolean).join(' · ') + (a.demora ? '. Já faz uma semana: vale escrever de novo.' : ''), botoes: [['enviados', 'Ver os enviados'], ['/api/dispensar', 'Não espero resposta', { codigo: a.codigo }]] }),
+  emdia: ({ proximo: p }) => ({ titulo: 'Tudo em dia', texto: !p ? 'Nada pendente por aqui.' : p.prazo ? `O próximo prazo é ${p.nome}: ${dia(p.prazo)}.` : `${p.nome} começa ${p.inicio ? `em ${new Date(p.inicio).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}` : `no ${nomeDoBloco(p.bloco)}`}.`, botoes: [] }),
+};
+function acao(a) {
+  const { titulo, classe, texto, botoes } = ACOES[a.tipo](a), d = el('div', 'acao'), l = el('div', 'linha');
+  d.append(el('strong', 'destaque', titulo), el('p', classe || '', texto));
+  for (const [alvo, nome, dados] of botoes) {
+    if (!alvo.startsWith('/')) { l.append(botaoAbrir(alvo, nome)); continue; }
+    const b = el('button', 'leve', nome); b.type = 'button'; b.addEventListener('click', () => agir(b, alvo, dados)); l.append(b);
+  }
+  if (botoes.length) d.append(l);
+  return d;
+}
+function pintarAcoes([primeira, ...outras]) {
+  $('fazer').replaceChildren(el('h2', '', 'O que fazer agora'), acao(primeira), ...(outras.length ? [el('h2', 'depois', 'Depois'), ...outras.map(acao)] : []));
+}
+
 let ultimo = '', falha = '', trocando = false;
-const PASSOS = [['portal', 'Ler os créditos no portal'], ['canvas', 'Ler as matérias e os prazos no Canvas']];
-function pintarLeitura(l, temProgresso) {
+const PASSOS = [['portal', 'Ler os créditos no portal'], ['canvas', 'Ler as matérias e os prazos no Canvas']], PASSO_EMAIL = ['email', 'Ver os e-mails novos e as respostas'];
+function pintarLeitura(l, temProgresso, comEmail) {
+  const passos = comEmail ? [...PASSOS, PASSO_EMAIL] : PASSOS;
   const lendo = l.fase !== 'parada', erro = falha || l.erro || '';
   $('leitura').hidden = !lendo; $('ler').hidden = lendo; $('dica').hidden = lendo || temProgresso || !!erro;
   $('erro').hidden = !erro || lendo; if ($('erro').textContent !== erro) $('erro').textContent = erro;
   if (!lendo) return;
   $('leitura-titulo').textContent = l.entrar ? 'Entre na sua conta' : 'Lendo o seu progresso';
   $('leitura-texto').textContent = l.entrar ? 'Abri o site da BYU-Pathway no Navegador do meu-bot. Entre por lá: a leitura continua sozinha.' : 'Leva menos de um minuto.';
-  const em = PASSOS.findIndex(([id]) => id === l.fase);
-  $('passos').replaceChildren(...PASSOS.map(([, nome], i) => {
+  const em = passos.findIndex(([id]) => id === l.fase);
+  $('passos').replaceChildren(...passos.map(([, nome], i) => {
     const li = el('li', i < em ? 'feita' : i === em ? 'agora' : ''); li.append(el('span', '', nome), el('span', 'situacao', i < em ? 'Pronto' : i === em ? (l.entrar ? 'Esperando você' : 'Lendo') : '')); return li;
   }));
 }
 
+function pintarEmail(m) {
+  $('email-ligado').checked = m.ligado;
+  $('email-texto').textContent = !m.ligado ? 'Os avisos da faculdade chegam por lá.' : m.aviso || (m.em === undefined ? 'Clique em Atualizar para ver os e-mails novos.' : m.novos ? `${m.novos.toLocaleString('pt-BR')} ${m.novos === 1 ? 'e-mail novo' : 'e-mails novos'}` : 'Nenhum e-mail novo');
+  $('email-texto').className = m.ligado && m.novos ? 'destaque' : '';
+  $('mensagens').replaceChildren(...(m.mensagens || []).map(x => { const li = el('li'); li.append(el('span', '', x.assunto || 'Sem assunto'), el('span', 'nota', [x.de, x.quando].filter(Boolean).join(' · '))); return li; }));
+}
+
 function pintar({ leitura, ...e }) {
-  const p = e.progresso; pintarLeitura(leitura, !!p);
+  const p = e.progresso; pintarLeitura(leitura, !!p, e.email.ligado);
   const novo = JSON.stringify(e); if (novo === ultimo) return; ultimo = novo;
-  $('vazio').hidden = !!p; for (const id of ['topo', 'caminho']) $(id).hidden = !p;
+  $('vazio').hidden = !!p; for (const id of ['topo', 'fazer', 'caminho', 'email']) $(id).hidden = !p;
   $('ler').textContent = p ? 'Atualizar' : 'Ler o meu progresso';
-  $('quando').textContent = p ? `Lido em ${new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : '';
+  $('quando').textContent = p ? `Lido em ${new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${Date.now() - Date.parse(e.em) > 864e5 ? '. Atualize para ver o que mudou.' : ''}` : '';
   $('ler').className = p ? 'leve' : '';
   $('curso').hidden = !p || (p.comPlano && !trocando) || !e.planos.length; $('trocar').hidden = !p?.comPlano || trocando;
   $('plano').replaceChildren(...[...e.planos, { id: 'nenhum', nome: 'Outro curso (ainda não está aqui)' }].map(x => { const o = el('option', '', x.nome); o.value = x.id; return o; }));
+  pintarEmail(e.email);
   if (!p) { $('agora').hidden = true; return; }
   $('programa').textContent = p.nome;
   $('numero').replaceChildren(el('strong', '', p.concluidos.toLocaleString('pt-BR')), ` de ${cred(p.total)}`);
@@ -79,20 +113,14 @@ function pintar({ leitura, ...e }) {
   $('resta').textContent = [falta > 0 ? `Faltam ${cred(falta)}` : 'Você concluiu todos os créditos', fase >= 0 && `fase ${fase + 1} de ${p.fases.length}`].filter(Boolean).join(' · ');
   $('portal').hidden = p.portal === null;
   $('portal').textContent = p.portal === null ? '' : `O portal mostra ${p.portal.mostra} créditos nesta fase, mas são ${p.portal.certo}: ele soma duas vezes a matéria que você refez.`;
-  const a = $('agora'); a.replaceChildren(el('h2', '', e.agora.length ? 'Agora' : e.matriculas.length ? 'Sua matrícula' : 'Próximo passo'));
-  if (e.agora.length) a.append(...e.agora.map(materiaDeAgora), botaoAbrir('canvas', 'Abrir as aulas'));
+  pintarAcoes(e.acoes);
+  const a = $('agora'), depois = e.agora.length > 0; a.replaceChildren();
+  if (depois) a.append(el('h2', '', 'Em andamento'), ...e.agora.map(materiaDeAgora), botaoAbrir('canvas', 'Abrir as aulas'));
   if (e.matriculas.length) {
-    if (e.agora.length) a.append(el('h2', 'depois', 'Sua matrícula'));
-    a.append(...e.matriculas.map(matricula));
-    const repetida = e.matriculas.some(m => m.repetida), certas = e.matriculas.some(m => !m.repetida);
-    if (certas) a.append(el('p', '', `${e.reuniao ? 'Escolha a sua reunião acadêmica, se ainda não tem uma: ela é obrigatória. ' : ''}O pagamento é depois que o bloco começa.`));
-    if (!certas && e.proxima) a.append(el('p', '', `A próxima do seu caminho é ${e.proxima.nome} (${e.proxima.codigo}).`));
-    const b = el('div', 'linha'); if (repetida) b.append(botaoAbrir('matricula', 'Corrigir a matrícula')); if (certas && e.reuniao) b.append(botaoAbrir('reunioes', 'Escolher a reunião')); if (b.children.length) a.append(b);
-  } else if (!e.agora.length && e.proxima) {
-    a.append(el('strong', 'destaque', e.proxima.nome), el('p', 'nota', [e.proxima.codigo, cred(e.proxima.creditos)].filter(Boolean).join(' · ')));
-    a.append(el('p', '', `${e.canvasEm ? 'Você não tem matéria em andamento. ' : ''}No portal, escolha ${e.proxima.codigo || 'esta matéria'}: a lista também mostra as que você já concluiu.`), botaoAbrir('matricula', 'Fazer a matrícula'));
+    a.append(el('h2', depois ? 'depois' : '', 'Sua matrícula'), ...e.matriculas.map(matricula));
+    if (e.matriculas.some(m => !m.repetida)) a.append(el('p', '', 'O pagamento é depois que o bloco começa.'));
   }
-  a.hidden = !e.agora.length && !e.matriculas.length && !e.proxima;
+  a.hidden = !a.children.length;
   let marcou = e.agora.length > 0 || e.matriculas.some(m => !m.repetida);
   const abertas = new Set([...document.querySelectorAll('#fases details[open]')].map(d => d.dataset.nome)), primeira = !$('fases').children.length;
   $('fases').replaceChildren(...p.fases.map(f => {
@@ -117,6 +145,8 @@ async function carregar() {
 }
 
 $('ler').addEventListener('click', () => agir($('ler'), '/api/ler'));
+$('email-ligado').addEventListener('change', ev => { ultimo = ''; agir(ev.target, '/api/email', { ligado: ev.target.checked }); });
+$('email').append(botaoAbrir('email', 'Abrir o e-mail'));
 $('parar').addEventListener('click', () => agir($('parar'), '/api/parar'));
 $('curso').addEventListener('submit', ev => { ev.preventDefault(); trocando = false; ultimo = ''; agir(ev.submitter || $('plano'), '/api/plano', { id: $('plano').value }); });
 $('trocar').addEventListener('click', async () => { trocando = true; ultimo = ''; await carregar(); $('plano').focus(); });
