@@ -20,7 +20,7 @@ function etapa(e, proxima, m, aberta) {
 function etapaMatriculada(e, m, aberta) {
   const li = el('li', e.estado), d = el('details', 'detalhe'), s = el('summary'), t = el('div', 'etapa'), dl = el('dl'), l = el('div', 'linha');
   t.append(el('strong', '', e.nome), el('span', 'nota', `${e.codigo} · ${cred(e.creditos)}`)); s.append(t, el('span', 'situacao', SITUACAO.matriculada));
-  for (const [nome, valor] of [['Começa', m.inicio && diaCerto(m.inicio)], ['Termina', m.fim && diaCerto(m.fim)], ['Bloco', `${m.bloco.numero} de ${m.bloco.ano}`], ['Turma', m.turma], ['Instrutor(a)', m.instrutor], ['Horário', m.horario], ['Matrícula aberta até', m.mudarAte && diaCerto(m.mudarAte)]]) if (valor) dl.append(el('dt', 'nota', nome), el('dd', '', valor));
+  for (const [nome, valor] of [['Começa', m.inicio && diaCerto(m.inicio)], ['Termina', m.fim && diaCerto(m.fim)], ['Bloco', `${m.bloco.numero} de ${m.bloco.ano}`], ['Turma', m.turma], ['Quem ensina a matéria', m.instrutor], ['Horário', m.horario], ['Matrícula aberta até', m.mudarAte && diaCerto(m.mudarAte)]]) if (valor) dl.append(el('dt', 'nota', nome), el('dd', '', valor));
   l.append(botaoAbrir('matricula', 'Ver no portal'));
   d.append(s, dl, el('p', '', `${m.inicio ? `A partir de ${diaCerto(m.inicio)}` : 'Quando o bloco começar'}, as atividades e os prazos aparecem aqui. O pagamento também é depois do início.`), l);
   d.dataset.nome = e.codigo; d.open = aberta; li.classList.add('abre'); li.append(d); return li;
@@ -70,7 +70,18 @@ function pintarReuniao(e) {
   troca.addEventListener('click', async () => { colando = true; ultimo = ''; await carregar(); $('cartao').focus(); });
   tira.addEventListener('click', () => { ultimo = ''; agir(tira, '/api/encontro', { apagar: true }); });
   l.append(r.temLink ? botaoAbrir('encontro', 'Entrar na reunião') : botaoAbrir('reunioes', 'Abrir no portal'), troca, tira);
-  $('encontro').replaceChildren(el('strong', 'destaque', `${q[0].toUpperCase()}${q.slice(1)}, ${horas(r)}`), el('p', 'nota', ['Toda semana, até o fim do bloco', r.com && `com ${r.com}`].filter(Boolean).join(' · ')), l);
+  $('encontro').replaceChildren(el('strong', 'destaque', `${q[0].toUpperCase()}${q.slice(1)}, ${horas(r)}`), el('p', 'nota', ['Toda semana, até o fim do bloco', r.com && `reunião com ${r.com}`].filter(Boolean).join(' · ')), l);
+}
+
+const dinheiro = (v, moeda) => `${moeda} ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim();
+function pintarConta(c) {
+  $('pagamento').hidden = !c; if (!c) return;
+  const titulo = c.saldo > 0 ? `Hoje você deve ${dinheiro(c.saldo, c.moeda)}` : c.saldo < 0 ? `Você tem ${dinheiro(-c.saldo, c.moeda)} de crédito` : 'Hoje você não deve nada';
+  const l = el('div', 'linha'), ps = [];
+  if (c.pendente > 0) ps.push(`${c.saldo > 0 ? 'Mais' : 'Vêm aí'} ${dinheiro(c.pendente, c.moeda)}${c.desconto > 0 ? `, já com o seu desconto de ${dinheiro(c.desconto, c.moeda)}` : ''}. A cobrança costuma ser lançada quando o bloco começa.`);
+  ps.push(`Saldo do portal em ${new Date(c.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`);
+  l.append(botaoAbrir('conta', 'Ver a conta no portal'), botaoAbrir('desconto', 'Pedir ou renovar o desconto'));
+  $('conta').replaceChildren(el('strong', 'destaque', titulo), ...ps.map((t, i) => el('p', i === ps.length - 1 ? 'nota' : '', t)), l);
 }
 
 const quandoFoi = dias => (dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} dias`);
@@ -81,6 +92,7 @@ const ACOES = {
   respondeu: a => ({ titulo: a.para ? `Leia a resposta de ${a.para}` : 'Leia a resposta que chegou', texto: a.assunto || 'Alguém respondeu a um e-mail seu.', botoes: [['email', 'Abrir o e-mail']] }),
   reuniao: () => ({ titulo: 'Escolha a sua reunião acadêmica', texto: 'Ela é obrigatória no PathwayConnect. Depois de escolher, cole em Sua reunião para ter o lembrete.', botoes: [['reunioes', 'Escolher a reunião'], ['/api/reuniao', 'Já escolhi']] }),
   matricula: a => ({ titulo: `Faça a matrícula em ${a.nome}`, texto: `No portal, escolha ${a.codigo || 'esta matéria'} (${cred(a.creditos)}): a lista também mostra as que você já concluiu.`, botoes: [['matricula', 'Fazer a matrícula']] }),
+  pagar: a => ({ titulo: a.valor ? `Pague ${dinheiro(a.valor, a.moeda)} à faculdade` : 'Confira o pagamento da matrícula', texto: a.valor ? 'É o saldo da sua conta no portal. O pagamento é feito lá.' : 'O bloco começou, e a cobrança costuma sair agora. Veja o valor e pague no portal.', botoes: [['conta', 'Abrir o pagamento'], ['/api/paguei', 'Já paguei']] }),
   encontro: a => ({ titulo: a.agora ? 'A sua reunião está acontecendo' : `Reunião ${quandoE(a)}`, texto: [horas(a), a.com && `com ${a.com}`].filter(Boolean).join(' · '), botoes: a.temLink ? [['encontro', 'Entrar na reunião']] : [['reunioes', 'Abrir no portal']] }),
   esperando: a => ({ titulo: a.para ? `Esperando a resposta de ${a.para}` : 'Esperando uma resposta', texto: [a.assunto, `você escreveu ${quandoFoi(a.dias)}`].filter(Boolean).join(' · ') + (a.demora ? '. Já faz uma semana: vale escrever de novo.' : ''), botoes: [['enviados', 'Ver os enviados'], ['/api/dispensar', 'Não espero resposta', { codigo: a.codigo }]] }),
   emdia: ({ proximo: p }) => ({ titulo: 'Tudo em dia', texto: !p ? 'Nada pendente por aqui.' : p.prazo ? `O próximo prazo é ${p.nome}: ${dia(p.prazo)}.` : `${p.nome} começa ${p.inicio ? `em ${new Date(p.inicio).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}` : `no ${nomeDoBloco(p.bloco)}`}.`, botoes: [] }),
@@ -100,7 +112,7 @@ function pintarAcoes([primeira, ...outras]) {
 }
 
 let ultimo = '', falha = '', trocando = false, colando = false;
-const PASSOS = [['portal', 'Ler os créditos no portal'], ['canvas', 'Ler as matérias e os prazos no Canvas']], PASSO_EMAIL = ['email', 'Ver os e-mails novos e as respostas'];
+const PASSOS = [['portal', 'Ler os créditos e a conta no portal'], ['canvas', 'Ler as matérias e os prazos no Canvas']], PASSO_EMAIL = ['email', 'Ver os e-mails novos e as respostas'];
 function pintarLeitura(l, temProgresso, comEmail) {
   const passos = comEmail ? [...PASSOS, PASSO_EMAIL] : PASSOS;
   const lendo = l.fase !== 'parada', erro = falha || l.erro || '';
@@ -131,7 +143,7 @@ function pintar({ leitura, ...e }) {
   $('ler').className = p ? 'leve' : '';
   $('curso').hidden = !p || (p.comPlano && !trocando) || !e.planos.length; $('trocar').hidden = !p?.comPlano || trocando;
   $('plano').replaceChildren(...[...e.planos, { id: 'nenhum', nome: 'Outro curso (ainda não está aqui)' }].map(x => { const o = el('option', '', x.nome); o.value = x.id; return o; }));
-  pintarEmail(e.email); pintarReuniao(e);
+  pintarEmail(e.email); pintarReuniao(e); pintarConta(p && e.conta);
   if (!p) { $('agora').hidden = true; return; }
   $('programa').textContent = p.nome;
   $('numero').replaceChildren(el('strong', '', p.concluidos.toLocaleString('pt-BR')), ` de ${cred(p.total)}`);
@@ -145,7 +157,7 @@ function pintar({ leitura, ...e }) {
   if (depois) a.append(el('h2', '', 'Em andamento'), ...e.agora.map(materiaDeAgora), botaoAbrir('canvas', 'Abrir as aulas'));
   if (e.matriculas.length) {
     a.append(el('h2', depois ? 'depois' : '', 'Sua matrícula'), ...e.matriculas.map(matricula));
-    if (e.matriculas.some(m => !m.repetida)) a.append(el('p', '', 'O pagamento é depois que o bloco começa.'));
+    if (!e.conta && e.matriculas.some(m => !m.repetida)) a.append(el('p', '', 'O pagamento é depois que o bloco começa.'));
   }
   a.hidden = !a.children.length;
   let marcou = e.agora.length > 0 || e.matriculas.some(m => !m.repetida);

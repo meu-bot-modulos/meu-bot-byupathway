@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import { emailLigado, linkDaReuniao, guardar, guardarEspera, limparEmail } from './dados.mjs'; import { conectar } from './navegador.mjs';
 
 const PORTAL = 'https://portal.byupathway.edu/CMCPortal/', CANVAS = 'https://byupw.instructure.com/', EMAIL = 'https://outlook.cloud.microsoft/mail/';
-export const LUGARES = { portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS, email: EMAIL, enviados: `${EMAIL}sentitems`, matricula: `${PORTAL}secure/Student/Reg/OnlineRegStep1.aspx`, reunioes: `${PORTAL}secure/links/p1011_PW_ENG.aspx?sm=5` };
+export const LUGARES = { desconto: `${PORTAL}secure/links/p1000_PW_ENG.aspx?sm=13`, conta: `${PORTAL}secure/Student/Fin/accountInformation.aspx?sm=12`, portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS, email: EMAIL, enviados: `${EMAIL}sentitems`, matricula: `${PORTAL}secure/Student/Reg/OnlineRegStep1.aspx`, reunioes: `${PORTAL}secure/links/p1011_PW_ENG.aspx?sm=5` };
 const PASSO = Number(process.env.BYUPATHWAY_PASSO || 2000), ESPERA_LOGIN = 10 * 60_000, PEDACO = 7000;
 const coletor = nome => fs.readFileSync(new URL(`./coletar/${nome}.js`, import.meta.url), 'utf8').trim().replace(/;$/, '');
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -58,6 +58,12 @@ async function etapa(aba, nome, base, pagina, entrada) {
   }
 }
 
+/** A conta também é um extra: sem ela, o caminho e os prazos continuam valendo. Só lê o saldo; nada aqui paga. */
+async function etapaConta(aba) {
+  if (parar) return;
+  try { const onde = await nav.chamar('abrir', { aba, url: LUGARES.conta }); if (!dentro(onde.url, PORTAL)) return; const r = await ler(aba, 'conta'); if (!r.erro) guardar(r); } catch { /* fica o que já estava guardado */ }
+}
+
 /** A caixa de entrada é um extra: se ela falhar ou pedir login, os créditos e os prazos já estão guardados. */
 async function etapaEmail(aba) {
   estado.fase = 'email';
@@ -85,6 +91,7 @@ async function rodar() {
     nav = conectar();
     aba = (await nav.chamar('abrir', { url: LUGARES.portal, nova: true })).aba;
     await etapa(aba, 'portal', PORTAL, `${PORTAL}secure/Student/Acad/DegreeAudit.aspx?sm=3`, LUGARES.portal);
+    await etapaConta(aba);
     await etapa(aba, 'canvas', CANVAS, CANVAS, CANVAS);
     if (emailLigado() && !parar) await etapaEmail(aba);
     estado = { fase: 'parada', entrar: false, erro: null };
