@@ -1,9 +1,9 @@
 // A leitura que o botão da página faz: abre uma aba, lê o portal, o Canvas e (se a pessoa ligou) o e-mail com os scripts de coletar/ e fecha a aba.
 // Só lê. Quem entra na conta é a pessoa: se o site pedir login, a aba fica aberta e a leitura continua quando ela entrar.
-import fs from 'node:fs'; import { emailLigado, guardar, limparEmail } from './dados.mjs'; import { conectar } from './navegador.mjs';
+import fs from 'node:fs'; import { emailLigado, guardar, guardarEspera, limparEmail } from './dados.mjs'; import { conectar } from './navegador.mjs';
 
 const PORTAL = 'https://portal.byupathway.edu/CMCPortal/', CANVAS = 'https://byupw.instructure.com/', EMAIL = 'https://outlook.cloud.microsoft/mail/';
-export const LUGARES = { portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS, email: EMAIL, matricula: `${PORTAL}secure/Student/Reg/OnlineRegStep1.aspx`, reunioes: `${PORTAL}secure/links/p1011_PW_ENG.aspx?sm=5` };
+export const LUGARES = { portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS, email: EMAIL, enviados: `${EMAIL}sentitems`, matricula: `${PORTAL}secure/Student/Reg/OnlineRegStep1.aspx`, reunioes: `${PORTAL}secure/links/p1011_PW_ENG.aspx?sm=5` };
 const PASSO = Number(process.env.BYUPATHWAY_PASSO || 2000), ESPERA_LOGIN = 10 * 60_000, PEDACO = 7000;
 const coletor = nome => fs.readFileSync(new URL(`./coletar/${nome}.js`, import.meta.url), 'utf8').trim().replace(/;$/, '');
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -14,7 +14,9 @@ let estado = { fase: 'parada', entrar: false, erro: null }, nav = null, parar = 
 export const situacao = () => ({ ...estado });
 
 // Os e-mails novos ficam só aqui, na memória: { novos, mensagens, em } ou { aviso }. Não vão para o disco nem para o chat.
-let correio = null;
+let correio = null, conversas = new Map();
+/** Com quem são as conversas à espera (código → para, assunto): também só na memória. */
+export const nomes = () => (emailLigado() ? conversas : (conversas = new Map()));
 export const email = () => { if (!emailLigado()) correio = null; return { ligado: emailLigado(), ...correio }; };
 
 async function ler(aba, nome) {
@@ -70,6 +72,10 @@ async function etapaEmail(aba) {
     if (!dentro(onde.url, EMAIL)) { correio = { aviso: 'Entre no e-mail da faculdade e atualize de novo.' }; return; }
     const r = await ler(aba, 'email'); if (r.erro) throw new Error(r.erro);
     correio = { ...limparEmail(r), em: new Date().toISOString() };
+    let enviados = null; // se os enviados falharem, os e-mails novos e o que já estava anotado continuam valendo
+    try { await nav.chamar('abrir', { aba, url: LUGARES.enviados }); const s = await ler(aba, 'enviados'); if (!s.erro) enviados = s.enviados; } catch { /* segue sem eles */ }
+    if (!emailLigado()) return; // desligou no meio da leitura
+    const novos = guardarEspera({ enviados, caixa: r.caixa }); if (enviados) conversas = novos;
   } catch { if (!parar) correio = { aviso: 'Não consegui ver os e-mails agora. Abra o e-mail para conferir.' }; }
 }
 

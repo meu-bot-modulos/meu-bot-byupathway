@@ -5,7 +5,7 @@ const LOGIN = 'https://login.exemplo/entrar', reg = x => fs.appendFileSync(`${pr
 const acoes = {
   abrir: a => { reg(`abrir ${a.nova ? 'nova' : a.aba}`); if (a.url.includes('outlook')) reg('outlook'); url = a.url.includes('outlook') && cena.emailFechado ? LOGIN : logado ? a.url.replace('secure/student/loginstu.aspx', '') : LOGIN; return { aba: 7, url }; },
   abas: () => { if (cena.fechou) return { abas: [] }; if (++sondas > 2 && !cena.emailFechado) { logado = true; url = 'https://portal.byupathway.edu/CMCPortal/'; } return { abas: [{ aba: 7, url, carregando: false }] }; },
-  js: a => { const m = a.codigo.match(/^window\.__byu\.slice\((\d+), (\d+)\)$/); if (m) return { resultado: guardado.slice(+m[1], +m[2]) }; guardado = JSON.stringify(url.includes('outlook') ? cena.email : url.includes('instructure') ? cena.canvas : cena.portal); return { resultado: String(guardado.length) }; },
+  js: a => { const m = a.codigo.match(/^window\.__byu\.slice\((\d+), (\d+)\)$/); if (m) return { resultado: guardado.slice(+m[1], +m[2]) }; guardado = JSON.stringify(url.includes('sentitems') ? cena.enviados : url.includes('outlook') ? cena.email : url.includes('instructure') ? cena.canvas : cena.portal); return { resultado: String(guardado.length) }; },
   fechar: a => { reg(`fechar ${a.aba}`); return { ok: true }; },
 };
 readline.createInterface({ input: process.stdin }).on('line', l => {

@@ -14,9 +14,11 @@ No app, abra **Módulos › Meus módulos**, cole `meu-bot-modulos/meu-bot-byupa
 2. O módulo abre uma aba, lê a Auditoria de Progresso Acadêmico (portal) e as matérias (Canvas) com os scripts de `byupathway/coletar/`, só leitura, e fecha a aba. Se o site pedir login, a pessoa entra ali mesmo e a leitura continua. A senha nunca passa pelo módulo nem pelo chat.
 3. O resultado fica em `~/.local/share/meu-bot-byupathway`, sem nome, e-mail nem ID do estudante.
 
-**E-mail da faculdade (opcional).** O cartão abre o Outlook no Navegador, na conta que o próprio estudante usa. Se ele ligar **Mostrar e-mails novos ao atualizar**, a leitura também vê quantos e-mails novos há, com assunto, remetente e data de até cinco. Isso fica só na memória da página: não vai para o disco nem para o chat. O módulo não abre, não marca como lida, não responde e não apaga mensagens. Se o e-mail falhar, os créditos e os prazos continuam valendo.
+**E-mail da faculdade (opcional).** O cartão abre o Outlook no Navegador, na conta que o próprio estudante usa. Se ele ligar **Ver e-mails novos e respostas ao atualizar**, a leitura também vê quantos e-mails novos há, com assunto, remetente e data de até cinco, e para quem ele escreveu nos últimos 14 dias. Nomes e assuntos ficam só na memória da página: não vão para o disco nem para o chat. No disco fica, por conversa, um código embaralhado, a data e se a resposta chegou; desligar a opção apaga isso. O módulo não abre, não marca como lida, não responde e não apaga mensagens. Se o e-mail falhar, os créditos e os prazos continuam valendo.
 
 As fases depois do PathwayConnect vêm do plano oficial do curso, em `byupathway/planos/` (por enquanto, Desenvolvimento de Software, catálogo 2026). A pessoa escolhe o curso na página.
+
+**O que fazer agora** é o primeiro cartão e nunca fica vazio: matrícula repetida, atividade atrasada ou perto de vencer, resposta que chegou, reunião acadêmica, próxima matrícula e de quem falta resposta, nessa ordem. Sem nada pendente, mostra a próxima data.
 
 Matrícula feita aparece antes de o bloco começar, com o que falta fazer. Se ela é de uma matéria já concluída, a página avisa a tempo de cancelar sem custo. O módulo não faz nem cancela matrícula: ele abre a página do portal.
 

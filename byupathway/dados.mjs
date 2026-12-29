@@ -1,5 +1,7 @@
 // O que o módulo guarda, fora da pasta dele: só o progresso lido no Navegador. Nunca senha, cookie, nome ou ID do estudante.
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
+
+import { DEMORA, DIA, codigoDe, cruzar } from './espera.mjs';
 
 const PASTA = process.env.BYUPATHWAY_DIR || path.join(os.homedir(), '.local/share/meu-bot-byupathway');
 const ARQ = path.join(PASTA, 'estado.json');
@@ -60,8 +62,32 @@ export function escolherPlano(id) {
 /** Ver os e-mails novos é escolha da pessoa e vem desligado. Aqui fica só a escolha: as mensagens nunca vão para o disco. */
 export function escolherEmail(ligado) {
   if (typeof ligado !== 'boolean') throw new Error('Escolha ligar ou desligar.');
-  gravar({ ...ler(), email: ligado });
+  const { espera, ...resto } = ler();
+  gravar({ ...resto, email: ligado, ...(ligado && espera ? { espera } : {}) }); // desligar apaga o que foi anotado das conversas
 }
+
+/** Anota de quem falta resposta. No disco vão só o código embaralhado, a data e o estado; devolve os nomes, para a memória. */
+export function guardarEspera({ enviados, caixa }) {
+  const estado = ler(), sal = estado.espera?.sal || crypto.randomBytes(16).toString('hex');
+  const limpar = (l, f) => lista(l, x => ({ codigo: codigoDe(texto(x?.conversa, 400), sal), em: data(x?.em), ...f(x) })).filter(x => x.em);
+  const env = enviados ? limpar(enviados, x => ({ para: texto(x?.para, 80), assunto: texto(x?.assunto) })) : null;
+  const itens = cruzar({ guardados: estado.espera?.itens, enviados: env, caixa: limpar(caixa, x => ({ nova: x?.nova === true })) });
+  gravar({ ...estado, espera: { sal, itens } });
+  return new Map((env || []).map(x => [x.codigo, { para: x.para, assunto: x.assunto }]));
+}
+/** "Não espero resposta": some até a pessoa escrever de novo nessa conversa. */
+export function dispensar(codigo) {
+  const estado = ler(), itens = estado.espera?.itens || [];
+  if (!itens.some(x => x.codigo === codigo)) throw new Error('Essa conversa não está mais na lista.');
+  gravar({ ...estado, espera: { ...estado.espera, itens: itens.map(x => (x.codigo === codigo ? { ...x, estado: 'dispensada' } : x)) } });
+}
+/** "Já escolhi a reunião" vale para os blocos em que há matrícula agora. */
+export function escolheuReuniao() {
+  const estado = ler(), blocos = resumo(estado).matriculas?.map(m => nomeBloco(m.bloco)) || [];
+  if (!blocos.length) throw new Error('Não há matrícula para o próximo bloco.');
+  gravar({ ...estado, reuniao: blocos });
+}
+const nomeBloco = b => `${b.ano}-${b.numero}`;
 export const emailLigado = () => ler().email === true;
 export const limparEmail = d => ({ novos: Math.floor(numero(d?.novos)), mensagens: lista(d?.mensagens, m => ({ assunto: texto(m?.assunto), de: texto(m?.de, 80), quando: texto(m?.quando, 40) }), 5) });
 
@@ -142,4 +168,25 @@ export function resumo(estado = ler(), agora = Date.now()) {
     matriculas, reuniao: noPathwayConnect, // no PathwayConnect a reunião acadêmica é obrigatória
     planos: cursosComPlano, plano: estado.plano ?? null, proxima, em: p.em, canvasEm: estado.canvas?.em || null,
   };
+}
+
+/**
+ * O que fazer agora, em ordem: nunca vem vazio depois da primeira leitura. `nomes` (código → para, assunto) só existe na
+ * memória da página; sem ele, como no chat, as respostas aparecem sem dizer de quem são.
+ */
+export function proximasAcoes(r = resumo(), estado = ler(), nomes = new Map(), agora = Date.now()) {
+  if (!r.progresso) return [];
+  const acoes = [], certas = r.matriculas.filter(m => !m.repetida);
+  for (const m of r.matriculas) if (m.repetida) acoes.push({ tipo: 'repetida', nome: m.nome, codigo: m.codigo, nota: m.repetida.nota, certa: r.proxima && !certas.length ? { nome: r.proxima.nome, codigo: r.proxima.codigo } : null });
+  const tarefas = r.agora.flatMap(c => c.tarefas).sort((a, b) => Date.parse(a.prazo) - Date.parse(b.prazo)), urgentes = tarefas.filter(t => Date.parse(t.prazo) - agora <= 3 * DIA);
+  if (urgentes.length) acoes.push({ tipo: 'tarefa', ...urgentes[0], outras: urgentes.length - 1 });
+  const conversas = estado.email === true ? estado.espera?.itens || [] : [];
+  const conversa = (tipo, x) => ({ tipo, codigo: x.codigo, em: x.em, dias: Math.max(0, Math.floor((agora - Date.parse(x.em)) / DIA)), ...nomes.get(x.codigo) });
+  for (const x of conversas) if (x.estado === 'respondida') acoes.push(conversa('respondeu', x));
+  if (r.reuniao && certas.some(m => !estado.reuniao?.includes(nomeBloco(m.bloco)))) acoes.push({ tipo: 'reuniao' });
+  if (!r.agora.length && !r.matriculas.length && r.proxima) acoes.push({ tipo: 'matricula', nome: r.proxima.nome, codigo: r.proxima.codigo, creditos: r.proxima.creditos });
+  for (const x of conversas) if (x.estado === 'esperando') { const a = conversa('esperando', x); acoes.push({ ...a, demora: a.dias >= DEMORA }); }
+  if (acoes.length) return acoes;
+  const prazo = tarefas[0], m = certas[0];
+  return [{ tipo: 'emdia', proximo: prazo ? { nome: prazo.nome, prazo: prazo.prazo } : m ? { nome: m.nome, inicio: m.inicio, bloco: m.bloco } : null }];
 }

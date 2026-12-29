@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-import { resumo } from '../byupathway/dados.mjs';
+import { proximasAcoes, resumo } from '../byupathway/dados.mjs'; import { cruzar } from '../byupathway/espera.mjs';
 const R = fileURLToPath(new URL('..', import.meta.url)), l = f => fs.readFileSync(path.join(R, f), 'utf8'), P = 18895;
 
 const mat = (codigo, creditos, ganhos, nota = '') => ({ codigo, nome: codigo, creditos, ganhos, nota, periodo: '' });
@@ -40,6 +40,31 @@ test('matrícula feita aparece antes do bloco; a de matéria já concluída vira
   assert.equal(resumo({ portal: com('PC102', '27B1'), canvas }, hoje).matriculas[0].inicio, curso.inicio);
   const comecou = resumo({ portal: com('PC102', '27B1'), canvas }, Date.parse('2027-01-10T00:00:00Z')); assert.equal(comecou.agora.length, 1); assert.deepEqual(comecou.matriculas, []);
   for (const dia of ['2027-02-22', '2027-03-02']) assert.deepEqual(resumo({ portal: com('PC102', '27B1'), canvas }, Date.parse(dia)).matriculas, [], 'bloco terminado, esperando a nota');
+});
+
+test('o que fazer agora: a ordem, e nunca vazio', () => {
+  const hoje = Date.parse('2026-12-29T00:00:00Z'), d = n => new Date(hoje - n * 864e5).toISOString();
+  const tarefa = (nome, prazo) => ({ nome, prazo }), aula = { nome: 'x', codigo: 'PC103', inicio: d(20), fim: d(-20), feitas: 0, atividades: 1, nota: null, conceito: '', tarefas: [tarefa('longe', d(-9)), tarefa('perto', d(-2)), tarefa('atrasada', d(1))] };
+  const rep = { ...PORTAL, materias: [...PORTAL.materias, { ...mat('PC101', 3, 0), periodo: '27B1' }, { ...mat('CSEPC110', 2, 0), periodo: '27B1' }] }, espera = { sal: 's', itens: [{ codigo: 'a', em: d(8), estado: 'esperando' }, { codigo: 'b', em: d(1), estado: 'respondida' }, { codigo: 'c', em: d(1), estado: 'dispensada' }, { codigo: 'd', em: d(1), estado: 'lida' }] };
+  const ver = (e, nomes) => proximasAcoes(resumo(e, hoje), e, nomes, hoje);
+  const tudo = ver({ portal: rep, canvas: { cursos: [aula] }, email: true, espera }, new Map([['a', { para: 'Ana', assunto: 'Oi' }]]));
+  assert.deepEqual(tudo.map(a => a.tipo), ['repetida', 'tarefa', 'respondeu', 'reuniao', 'esperando']);
+  assert.equal(tudo[1].nome, 'atrasada'); assert.equal(tudo[1].atrasada, true); assert.equal(tudo[1].outras, 1); assert.equal(tudo[4].para, 'Ana'); assert.equal(tudo[4].demora, true); assert.equal(tudo[4].dias, 8);
+  assert.deepEqual(ver({ portal: PORTAL }).map(a => [a.tipo, a.codigo]), [['matricula', 'PC102']]);
+  assert.deepEqual(ver({ portal: PORTAL, email: false, espera }).map(a => a.tipo), ['matricula'], 'desligado não mostra conversa');
+  const certa = { portal: { ...PORTAL, materias: [...PORTAL.materias.slice(0, 2), { ...mat('PC102', 3, 0), periodo: '27B1' }] } };
+  assert.deepEqual(ver(certa).map(a => a.tipo), ['reuniao']); assert.deepEqual(ver({ ...certa, reuniao: ['2026-6'] }).map(a => a.tipo), ['reuniao'], 'a escolha vale para o bloco dela');
+  const emDia = ver({ ...certa, reuniao: ['2027-1'] }); assert.equal(emDia[0].tipo, 'emdia'); assert.deepEqual(emDia[0].proximo.bloco, { ano: 2027, numero: 1 });
+  assert.equal(ver({ portal: PORTAL, canvas: { cursos: [{ ...aula, tarefas: [tarefa('longe', d(-9))] }] } })[0].proximo.nome, 'longe'); assert.deepEqual(ver({}), []);
+});
+test('de quem falta resposta: chega pela conversa, dispensa, reabre e vence em 14 dias', () => {
+  const agora = Date.parse('2026-12-29T00:00:00Z'), d = n => new Date(agora - n * 864e5).toISOString(), um = o => cruzar({ agora, ...o }).map(x => x.estado);
+  const e = { codigo: 'a', em: d(2) };
+  assert.deepEqual(um({ enviados: [e] }), ['esperando']); assert.deepEqual(um({ enviados: [e], caixa: [{ codigo: 'z', em: d(1), nova: true }] }), ['esperando']);
+  assert.deepEqual(um({ enviados: [e], caixa: [{ codigo: 'a', em: d(3), nova: false }] }), ['esperando'], 'mensagem anterior ao envio não é resposta');
+  assert.deepEqual(um({ enviados: [e], caixa: [{ codigo: 'a', em: d(1), nova: true }] }), ['respondida']); assert.deepEqual(um({ enviados: [e], caixa: [{ codigo: 'a', em: d(1), nova: false }] }), ['lida']);
+  const disp = [{ ...e, estado: 'dispensada' }]; assert.deepEqual(um({ guardados: disp, enviados: [e] }), ['dispensada']); assert.deepEqual(um({ guardados: disp, enviados: [{ ...e, em: d(1) }] }), ['esperando']);
+  assert.deepEqual(um({ guardados: [{ ...e, estado: 'esperando' }], enviados: null, caixa: [{ codigo: 'a', em: d(1), nova: true }] }), ['respondida'], 'sem os enviados, vale o anotado'); assert.deepEqual(um({ enviados: [{ codigo: 'a', em: d(15) }] }), []);
 });
 
 test('com o plano do curso: vai até o bacharelado, e a matéria adiantada entra na fase dela', () => {
@@ -107,8 +132,17 @@ test('o botão da página lê o portal e o Canvas, espera o login e só aceita p
   const m = await rodar(c); assert.equal(m.email.novos, 7); assert.equal(m.email.mensagens.length, 5); assert.deepEqual(m.email.mensagens[0], { assunto: 'Segredo <b>x</b>', de: 'Remetente', quando: '10:20' }); assert.equal(log().at(-1), 'fechar 7');
   const cli = spawnSync(process.execPath, [path.join(R, 'byupathway/cli.mjs'), 'estado'], { env: { ...process.env, BYUPATHWAY_DIR: path.join(b, 'dados') }, encoding: 'utf8' });
   assert.equal(cli.status, 0); assert.ok(!/Segredo|Remetente/.test(cli.stdout + disco()));
+  // Os enviados: a espera aparece com o nome na página, e no disco fica só o código embaralhado.
+  const ontem = new Date(Date.now() - 864e5).toISOString(), env = { ...c, enviados: { tipo: 'enviados', enviados: [{ conversa: 'CONVERSA-1', para: 'Fulana de Tal', assunto: 'Assunto secreto', em: ontem }] }, email: { ...c.email, caixa: [] } };
+  const esperando = (await rodar(env)).acoes.find(a => a.tipo === 'esperando'); assert.equal(esperando.para, 'Fulana de Tal'); assert.equal(log().at(-1), 'fechar 7');
+  const chat = () => spawnSync(process.execPath, [path.join(R, 'byupathway/cli.mjs'), 'estado'], { env: { ...process.env, BYUPATHWAY_DIR: path.join(b, 'dados') }, encoding: 'utf8' }).stdout;
+  assert.match(chat(), /"esperando"/); assert.ok(!/Fulana|secreto|CONVERSA/.test(chat() + disco()));
+  const semEnviados = await rodar({ ...env, enviados: { erro: 'mudou' } }); assert.equal(semEnviados.email.novos, 7); assert.equal(semEnviados.acoes.find(a => a.tipo === 'esperando').para, 'Fulana de Tal');
+  assert.equal((await rodar({ ...env, email: { ...c.email, caixa: [{ conversa: 'CONVERSA-1', em: new Date().toISOString(), nova: true }] } })).acoes.find(a => a.tipo === 'respondeu').para, 'Fulana de Tal');
+  assert.equal(await post('/api/dispensar', { codigo: '../x' }), 400); assert.equal(await post('/api/dispensar', { codigo: esperando.codigo }, { origin: 'http://127.0.0.1:1' }), 403); assert.equal(await post('/api/dispensar', { codigo: esperando.codigo }), 200);
+  assert.ok(!(await rodar(env)).acoes.some(a => a.codigo === esperando.codigo), 'dispensada não volta'); assert.equal(await post('/api/reuniao'), 400);
   for (const [extra, aviso] of [[{ emailFechado: true }, /Entre no e-mail/], [{ email: { erro: 'mudou' } }, /Não consegui/]]) { const r = await rodar({ ...c, ...extra }); assert.match(r.email.aviso, aviso); assert.equal(r.leitura.erro, null); assert.equal(r.progresso.concluidos, 5); assert.equal(r.email.mensagens, undefined); assert.equal(log().at(-1), 'fechar 7'); }
-  assert.equal(await post('/api/email', { ligado: false }), 200); assert.deepEqual((await estado()).email, { ligado: false });
+  assert.equal(await post('/api/email', { ligado: false }), 200); assert.deepEqual((await estado()).email, { ligado: false }); assert.ok(!/espera|codigo": "[0-9a-f]{24}/.test(disco()), 'desligar apaga as conversas');
   assert.equal(await post('/api/abrir', { lugar: 'email' }), 200); assert.equal(log().at(-1), 'outlook');
   assert.equal(await post('/api/plano', { id: '../x' }), 400); assert.equal(await post('/api/plano', { id: 'desenvolvimento-de-software' }), 200); assert.equal((await estado()).progresso.comPlano, true);
   assert.equal(await post('/api/abrir', { lugar: 'https://x' }), 400); assert.equal(await post('/api/abrir', { lugar: 'portal' }), 200); assert.equal(await post('/api/abrir', { lugar: 'matricula' }), 200); assert.equal(log().at(-1), 'abrir nova');
