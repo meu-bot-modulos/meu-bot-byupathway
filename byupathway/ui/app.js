@@ -4,7 +4,9 @@ const cred = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'crédito' : 'crédi
 const dia = iso => new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const SITUACAO = { feita: 'Concluída', agora: 'Em andamento', matriculada: 'Matrícula feita', falta: '' };
 
-function etapa(e, proxima) {
+const diaCerto = d => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+function etapa(e, proxima, m, aberta) {
+  if (m) return etapaMatriculada(e, m, aberta);
   const li = el('li', e.estado), t = el('div', 'etapa');
   t.append(el('strong', '', e.nome));
   const parte = e.estado !== 'feita' && e.concluidos > 0 ? `${e.concluidos} de ${cred(e.creditos)}` : cred(e.creditos);
@@ -12,6 +14,16 @@ function etapa(e, proxima) {
   li.append(t, el('span', 'situacao', proxima ? 'Próxima' : SITUACAO[e.estado]));
   if (proxima) li.classList.add('proxima');
   return li;
+}
+
+/** A matéria matriculada abre e mostra quando começa, a turma e o que vem depois. */
+function etapaMatriculada(e, m, aberta) {
+  const li = el('li', e.estado), d = el('details', 'detalhe'), s = el('summary'), t = el('div', 'etapa'), dl = el('dl'), l = el('div', 'linha');
+  t.append(el('strong', '', e.nome), el('span', 'nota', `${e.codigo} · ${cred(e.creditos)}`)); s.append(t, el('span', 'situacao', SITUACAO.matriculada));
+  for (const [nome, valor] of [['Começa', m.inicio && diaCerto(m.inicio)], ['Termina', m.fim && diaCerto(m.fim)], ['Bloco', `${m.bloco.numero} de ${m.bloco.ano}`], ['Turma', m.turma], ['Instrutor(a)', m.instrutor], ['Horário', m.horario], ['Matrícula aberta até', m.mudarAte && diaCerto(m.mudarAte)]]) if (valor) dl.append(el('dt', 'nota', nome), el('dd', '', valor));
+  l.append(botaoAbrir('matricula', 'Ver no portal'));
+  d.append(s, dl, el('p', '', `${m.inicio ? `A partir de ${diaCerto(m.inicio)}` : 'Quando o bloco começar'}, as atividades e os prazos aparecem aqui. O pagamento também é depois do início.`), l);
+  d.dataset.nome = e.codigo; d.open = aberta; li.classList.add('abre'); li.append(d); return li;
 }
 
 function materiaDeAgora(c) {
@@ -26,7 +38,7 @@ function materiaDeAgora(c) {
 const nomeDoBloco = b => `bloco ${b.numero} de ${b.ano}`;
 function matricula(m) {
   const d = el('div', 'materia'); d.append(el('strong', 'destaque', m.nome));
-  d.append(el('p', 'nota', [m.codigo, cred(m.creditos), nomeDoBloco(m.bloco), m.inicio && `começa ${new Date(m.inicio).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}`].filter(Boolean).join(' · ')));
+  d.append(el('p', 'nota', [m.codigo, cred(m.creditos), nomeDoBloco(m.bloco), m.inicio && (m.fim ? `de ${diaCerto(m.inicio)} a ${diaCerto(m.fim)}` : `começa ${diaCerto(m.inicio)}`)].filter(Boolean).join(' · ')));
   if (m.repetida) d.append(el('p', 'erro', 'Você já concluiu esta matéria.'));
   return d;
 }
@@ -129,7 +141,7 @@ function pintar({ leitura, ...e }) {
     if (f.total) cab.append(el('span', 'nota', `${f.concluidos.toLocaleString('pt-BR')} de ${cred(f.total)}`));
     if (!f.materias.length) { li.append(cab); return li; }
     const d = el('details'), s = el('summary'); s.append(cab); d.dataset.nome = f.nome; d.open = primeira ? f.estado === 'agora' : abertas.has(f.nome);
-    const ul = el('ul'); ul.append(...f.materias.map(x => { const prox = !marcou && x.estado === 'falta'; if (prox) marcou = true; return etapa(x, prox); }));
+    const ul = el('ul'); ul.append(...f.materias.map(x => { const prox = !marcou && x.estado === 'falta'; if (prox) marcou = true; return etapa(x, prox, x.estado === 'matriculada' && e.matriculas.find(m => m.codigo === x.codigo), abertas.has(x.codigo)); }));
     d.append(s, ul); li.append(d); return li;
   }));
 }

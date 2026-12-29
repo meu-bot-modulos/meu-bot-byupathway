@@ -20,7 +20,7 @@ As fases depois do PathwayConnect vêm do plano oficial do curso, em `byupathway
 
 **O que fazer agora** é o primeiro cartão e nunca fica vazio: matrícula repetida, atividade atrasada ou perto de vencer, resposta que chegou, reunião acadêmica, próxima matrícula e de quem falta resposta, nessa ordem. Sem nada pendente, mostra a próxima data.
 
-Matrícula feita aparece antes de o bloco começar, com o que falta fazer. Se ela é de uma matéria já concluída, a página avisa a tempo de cancelar sem custo. O módulo não faz nem cancela matrícula: ele abre a página do portal.
+Matrícula feita aparece antes de o bloco começar; em **Seu caminho**, ela abre e mostra quando começa e termina, a turma, quem ensina e até quando dá para mudar. Se ela é de uma matéria já concluída, a página avisa a tempo de cancelar sem custo. O módulo não faz nem cancela matrícula: ele abre a página do portal.
 
 Matéria refeita conta uma vez só: o portal soma as duas tentativas e mostra um progresso maior que o real. Quando isso acontece, a página avisa.
 

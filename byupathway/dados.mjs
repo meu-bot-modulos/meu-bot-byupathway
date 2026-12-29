@@ -24,9 +24,10 @@ function gravar(estado) {
 }
 
 const materia = m => ({ codigo: texto(m?.codigo, 20), nome: texto(m?.nome), creditos: numero(m?.creditos), ganhos: numero(m?.ganhos), nota: texto(m?.nota, 12), periodo: texto(m?.periodo, 12) });
+const dataSimples = x => (/^\d{4}-\d{2}-\d{2}$/.test(x) ? data(x) : null);
 const LIMPAR = {
   portal: d => {
-    const p = { programa: texto(d.programa), total: numero(d.total), concluidosNoPortal: numero(d.concluidosNoPortal), grupos: lista(d.grupos, g => ({ nome: texto(g?.nome), necessarios: numero(g?.necessarios), concluidos: numero(g?.concluidos) })), materias: lista(d.materias, materia), eletivas: lista(d.eletivas, materia) };
+    const p = { programa: texto(d.programa), total: numero(d.total), concluidosNoPortal: numero(d.concluidosNoPortal), grupos: lista(d.grupos, g => ({ nome: texto(g?.nome), necessarios: numero(g?.necessarios), concluidos: numero(g?.concluidos) })), materias: lista(d.materias, materia), eletivas: lista(d.eletivas, materia), turmas: lista(d.turmas, t => ({ codigo: texto(t?.codigo, 20), turma: texto(t?.turma, 12), horario: texto(t?.horario, 80), instrutor: texto(t?.instrutor, 80), periodo: texto(t?.periodo, 12), inicio: dataSimples(t?.inicio), fim: dataSimples(t?.fim), mudarAte: dataSimples(t?.mudarAte) }), 20) };
     if (!p.programa || !p.total) throw new Error('A leitura do portal veio vazia. Abra a Auditoria de Progresso Acadêmico e tente de novo.');
     return p;
   },
@@ -117,7 +118,8 @@ export function resumo(estado = ler(), agora = Date.now()) {
   const marcada = new Set(matriculadas.map(m => chave(m.codigo)));
   const matriculas = matriculadas.map(m => {
     const antes = todas.findLast(x => feita(x) && chave(x.codigo) === chave(m.codigo)), futuro = cursos.find(c => chave(c.codigo) === chave(m.codigo) && c.inicio && Date.parse(c.inicio) > agora);
-    return { nome: m.nome, codigo: chave(m.codigo), creditos: m.creditos, bloco: bloco(m.periodo), inicio: futuro?.inicio || null, repetida: antes ? { nota: antes.nota } : null };
+    const t = p.turmas?.find(x => chave(x.codigo) === chave(m.codigo) && x.periodo === m.periodo);
+    return { nome: m.nome, codigo: chave(m.codigo), creditos: m.creditos, bloco: bloco(m.periodo), inicio: t?.inicio || futuro?.inicio || null, fim: t?.fim || futuro?.fim || null, mudarAte: t?.mudarAte || null, turma: t?.turma || '', instrutor: (t?.instrutor || '').split(', ').reverse().join(' '), horario: /\d/.test(t?.horario || '') ? t.horario : '', repetida: antes ? { nota: antes.nota } : null };
   });
 
   // Matéria refeita aparece duas vezes como concluída, e o portal soma as duas. Ela vale uma vez só.
