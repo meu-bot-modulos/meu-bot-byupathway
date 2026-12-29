@@ -59,14 +59,29 @@ function botaoAbrir(lugar, texto) {
   return b;
 }
 
+// Os horários aparecem no relógio de quem lê: quem mora em outro fuso vê a hora certa daí.
+const hora = iso => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), horas = e => `das ${hora(e.inicio)} às ${hora(e.fim)}`;
+const quandoE = e => { const d = new Date(e.inicio), hoje = new Date(), am = new Date(); am.setDate(am.getDate() + 1); return d.toDateString() === hoje.toDateString() ? 'hoje' : d.toDateString() === am.toDateString() ? 'amanhã' : d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }); };
+function pintarReuniao(e) {
+  const r = e.encontro, cabe = !!e.progresso && (!!r || (e.reuniao && (e.agora.length > 0 || e.matriculas.some(m => !m.repetida))));
+  $('reuniao').hidden = !cabe; $('encontro').hidden = !r || colando; $('colar').hidden = !!r && !colando; $('desistir').hidden = !r;
+  if (!r) return;
+  const q = quandoE(r), l = el('div', 'linha'), troca = el('button', 'leve', 'Trocar'), tira = el('button', 'leve', 'Remover'); troca.type = tira.type = 'button';
+  troca.addEventListener('click', async () => { colando = true; ultimo = ''; await carregar(); $('cartao').focus(); });
+  tira.addEventListener('click', () => { ultimo = ''; agir(tira, '/api/encontro', { apagar: true }); });
+  l.append(r.temLink ? botaoAbrir('encontro', 'Entrar na reunião') : botaoAbrir('reunioes', 'Abrir no portal'), troca, tira);
+  $('encontro').replaceChildren(el('strong', 'destaque', `${q[0].toUpperCase()}${q.slice(1)}, ${horas(r)}`), el('p', 'nota', ['Toda semana, até o fim do bloco', r.com && `com ${r.com}`].filter(Boolean).join(' · ')), l);
+}
+
 const quandoFoi = dias => (dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : `há ${dias} dias`);
 /** Cada ação vira título, explicação e botões. Os textos vêm todos daqui; do servidor vêm só os fatos. */
 const ACOES = {
   repetida: a => ({ titulo: 'Corrija a sua matrícula', classe: 'erro', texto: `Você já concluiu ${a.nome} (${a.codigo})${a.nota ? ` com nota ${a.nota}` : ''}. Repetir não soma créditos. Se não foi de propósito, cancele no portal até o 8º dia do bloco: não há cobrança nem nota.${a.certa ? ` A próxima do seu caminho é ${a.certa.nome} (${a.certa.codigo}).` : ''}`, botoes: [['matricula', 'Corrigir a matrícula']] }),
   tarefa: a => ({ titulo: a.nome, classe: a.atrasada ? 'erro' : '', texto: `${a.atrasada ? 'Atrasada' : 'Vence'}: ${dia(a.prazo)}${a.outras ? ` · e mais ${a.outras} por perto` : ''}`, botoes: [['canvas', 'Abrir as aulas']] }),
   respondeu: a => ({ titulo: a.para ? `Leia a resposta de ${a.para}` : 'Leia a resposta que chegou', texto: a.assunto || 'Alguém respondeu a um e-mail seu.', botoes: [['email', 'Abrir o e-mail']] }),
-  reuniao: () => ({ titulo: 'Escolha a sua reunião acadêmica', texto: 'Ela é obrigatória no PathwayConnect. Se você já tem uma, é só marcar.', botoes: [['reunioes', 'Escolher a reunião'], ['/api/reuniao', 'Já escolhi']] }),
+  reuniao: () => ({ titulo: 'Escolha a sua reunião acadêmica', texto: 'Ela é obrigatória no PathwayConnect. Depois de escolher, cole em Sua reunião para ter o lembrete.', botoes: [['reunioes', 'Escolher a reunião'], ['/api/reuniao', 'Já escolhi']] }),
   matricula: a => ({ titulo: `Faça a matrícula em ${a.nome}`, texto: `No portal, escolha ${a.codigo || 'esta matéria'} (${cred(a.creditos)}): a lista também mostra as que você já concluiu.`, botoes: [['matricula', 'Fazer a matrícula']] }),
+  encontro: a => ({ titulo: a.agora ? 'A sua reunião está acontecendo' : `Reunião ${quandoE(a)}`, texto: [horas(a), a.com && `com ${a.com}`].filter(Boolean).join(' · '), botoes: a.temLink ? [['encontro', 'Entrar na reunião']] : [['reunioes', 'Abrir no portal']] }),
   esperando: a => ({ titulo: a.para ? `Esperando a resposta de ${a.para}` : 'Esperando uma resposta', texto: [a.assunto, `você escreveu ${quandoFoi(a.dias)}`].filter(Boolean).join(' · ') + (a.demora ? '. Já faz uma semana: vale escrever de novo.' : ''), botoes: [['enviados', 'Ver os enviados'], ['/api/dispensar', 'Não espero resposta', { codigo: a.codigo }]] }),
   emdia: ({ proximo: p }) => ({ titulo: 'Tudo em dia', texto: !p ? 'Nada pendente por aqui.' : p.prazo ? `O próximo prazo é ${p.nome}: ${dia(p.prazo)}.` : `${p.nome} começa ${p.inicio ? `em ${new Date(p.inicio).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}` : `no ${nomeDoBloco(p.bloco)}`}.`, botoes: [] }),
 };
@@ -84,7 +99,7 @@ function pintarAcoes([primeira, ...outras]) {
   $('fazer').replaceChildren(el('h2', '', 'O que fazer agora'), acao(primeira), ...(outras.length ? [el('h2', 'depois', 'Depois'), ...outras.map(acao)] : []));
 }
 
-let ultimo = '', falha = '', trocando = false;
+let ultimo = '', falha = '', trocando = false, colando = false;
 const PASSOS = [['portal', 'Ler os créditos no portal'], ['canvas', 'Ler as matérias e os prazos no Canvas']], PASSO_EMAIL = ['email', 'Ver os e-mails novos e as respostas'];
 function pintarLeitura(l, temProgresso, comEmail) {
   const passos = comEmail ? [...PASSOS, PASSO_EMAIL] : PASSOS;
@@ -109,14 +124,14 @@ function pintarEmail(m) {
 
 function pintar({ leitura, ...e }) {
   const p = e.progresso; pintarLeitura(leitura, !!p, e.email.ligado);
-  const novo = JSON.stringify(e); if (novo === ultimo) return; ultimo = novo;
+  const novo = JSON.stringify(e) + new Date().toDateString(); if (novo === ultimo) return; ultimo = novo;
   $('vazio').hidden = !!p; for (const id of ['topo', 'fazer', 'caminho', 'email']) $(id).hidden = !p;
   $('ler').textContent = p ? 'Atualizar' : 'Ler o meu progresso';
   $('quando').textContent = p ? `Lido em ${new Date(e.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}${Date.now() - Date.parse(e.em) > 864e5 ? '. Atualize para ver o que mudou.' : ''}` : '';
   $('ler').className = p ? 'leve' : '';
   $('curso').hidden = !p || (p.comPlano && !trocando) || !e.planos.length; $('trocar').hidden = !p?.comPlano || trocando;
   $('plano').replaceChildren(...[...e.planos, { id: 'nenhum', nome: 'Outro curso (ainda não está aqui)' }].map(x => { const o = el('option', '', x.nome); o.value = x.id; return o; }));
-  pintarEmail(e.email);
+  pintarEmail(e.email); pintarReuniao(e);
   if (!p) { $('agora').hidden = true; return; }
   $('programa').textContent = p.nome;
   $('numero').replaceChildren(el('strong', '', p.concluidos.toLocaleString('pt-BR')), ` de ${cred(p.total)}`);
@@ -161,6 +176,11 @@ $('email-ligado').addEventListener('change', ev => { ultimo = ''; agir(ev.target
 $('email').append(botaoAbrir('email', 'Abrir o e-mail'));
 $('parar').addEventListener('click', () => agir($('parar'), '/api/parar'));
 $('curso').addEventListener('submit', ev => { ev.preventDefault(); trocando = false; ultimo = ''; agir(ev.submitter || $('plano'), '/api/plano', { id: $('plano').value }); });
+$('colar').addEventListener('submit', async ev => {
+  ev.preventDefault(); ultimo = ''; await agir(ev.submitter || $('cartao'), '/api/encontro', { texto: $('cartao').value });
+  if (!falha) { $('cartao').value = ''; colando = false; ultimo = ''; await carregar(); } else $('erro').scrollIntoView({ block: 'center' });
+});
+$('desistir').addEventListener('click', () => { colando = false; ultimo = ''; carregar(); });
 $('trocar').addEventListener('click', async () => { trocando = true; ultimo = ''; await carregar(); $('plano').focus(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });
 carregar();

@@ -18,7 +18,9 @@ No app, abra **Módulos › Meus módulos**, cole `meu-bot-modulos/meu-bot-byupa
 
 As fases depois do PathwayConnect vêm do plano oficial do curso, em `byupathway/planos/` (por enquanto, Desenvolvimento de Software, catálogo 2026). A pessoa escolhe o curso na página.
 
-**O que fazer agora** é o primeiro cartão e nunca fica vazio: matrícula repetida, atividade atrasada ou perto de vencer, resposta que chegou, reunião acadêmica, próxima matrícula e de quem falta resposta, nessa ordem. Sem nada pendente, mostra a próxima data.
+**O que fazer agora** é o primeiro cartão e nunca fica vazio: matrícula repetida, reunião nas próximas 24 horas, atividade atrasada ou perto de vencer, resposta que chegou, escolha da reunião acadêmica, próxima matrícula e de quem falta resposta, nessa ordem. Sem nada pendente, mostra a próxima data.
+
+**Sua reunião**: a pessoa copia o cartão da reunião no portal (dia, horário e fuso) e o link do Zoom e cola na página. O módulo mostra a próxima, no fuso de quem lê, com **Entrar na reunião**; a partir de 24 horas antes, ela sobe para O que fazer agora. Vale até o fim do bloco. O link fica só em `~/.local/share/meu-bot-byupathway` e não aparece no que o chat consulta. O lembrete é só na página: não há notificação.
 
 Matrícula feita aparece antes de o bloco começar; em **Seu caminho**, ela abre e mostra quando começa e termina, a turma, quem ensina e até quando dá para mudar. Se ela é de uma matéria já concluída, a página avisa a tempo de cancelar sem custo. O módulo não faz nem cancela matrícula: ele abre a página do portal.
 

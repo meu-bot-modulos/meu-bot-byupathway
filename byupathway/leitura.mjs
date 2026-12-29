@@ -1,6 +1,6 @@
 // A leitura que o botão da página faz: abre uma aba, lê o portal, o Canvas e (se a pessoa ligou) o e-mail com os scripts de coletar/ e fecha a aba.
 // Só lê. Quem entra na conta é a pessoa: se o site pedir login, a aba fica aberta e a leitura continua quando ela entrar.
-import fs from 'node:fs'; import { emailLigado, guardar, guardarEspera, limparEmail } from './dados.mjs'; import { conectar } from './navegador.mjs';
+import fs from 'node:fs'; import { emailLigado, linkDaReuniao, guardar, guardarEspera, limparEmail } from './dados.mjs'; import { conectar } from './navegador.mjs';
 
 const PORTAL = 'https://portal.byupathway.edu/CMCPortal/', CANVAS = 'https://byupw.instructure.com/', EMAIL = 'https://outlook.cloud.microsoft/mail/';
 export const LUGARES = { portal: `${PORTAL}secure/student/loginstu.aspx`, canvas: CANVAS, email: EMAIL, enviados: `${EMAIL}sentitems`, matricula: `${PORTAL}secure/Student/Reg/OnlineRegStep1.aspx`, reunioes: `${PORTAL}secure/links/p1011_PW_ENG.aspx?sm=5` };
@@ -103,8 +103,9 @@ export function comecar() {
 }
 export const cancelar = () => { parar = true; };
 
-/** Abre o portal, o Canvas ou o e-mail numa aba nova, que fica com a pessoa. */
+/** Abre o portal, o Canvas, o e-mail ou a reunião da pessoa numa aba nova, que fica com a pessoa. */
 export async function abrir(lugar) {
-  if (!Object.hasOwn(LUGARES, lugar)) throw new Error('Lugar desconhecido.');
-  const n = conectar(); try { await n.chamar('abrir', { url: LUGARES[lugar], nova: true }); } finally { n.fim(); }
+  const url = lugar === 'encontro' ? linkDaReuniao() : Object.hasOwn(LUGARES, lugar) && LUGARES[lugar];
+  if (!url) throw new Error(lugar === 'encontro' ? 'Falta o link da reunião. Troque a reunião e cole o link junto.' : 'Lugar desconhecido.');
+  const n = conectar(); try { await n.chamar('abrir', { url, nova: true }); } finally { n.fim(); }
 }

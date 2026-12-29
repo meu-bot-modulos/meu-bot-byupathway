@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-import { proximasAcoes, resumo } from '../byupathway/dados.mjs'; import { cruzar } from '../byupathway/espera.mjs';
+import { proximasAcoes, resumo } from '../byupathway/dados.mjs'; import { cruzar } from '../byupathway/espera.mjs'; import { entender, proximo } from '../byupathway/encontro.mjs';
 const R = fileURLToPath(new URL('..', import.meta.url)), l = f => fs.readFileSync(path.join(R, f), 'utf8'), P = 18895;
 
 const mat = (codigo, creditos, ganhos, nota = '') => ({ codigo, nome: codigo, creditos, ganhos, nota, periodo: '' });
@@ -48,6 +48,22 @@ test('matrícula com as datas e a turma do portal; sem elas, só o bloco', () =>
   const ver = turmas => { const { inicio, fim, turma, instrutor, horario, mudarAte } = resumo({ portal: { ...portal, turmas } }, hoje).matriculas[0]; return [inicio, fim, turma, instrutor, horario, mudarAte]; };
   assert.deepEqual(ver([t]), ['2027-01-04', '2027-02-20', '003', 'Maria Silva', '', '2027-01-12']); assert.equal(ver([{ ...t, horario: 'Qua 20h00 - 21h00' }])[4], 'Qua 20h00 - 21h00');
   for (const x of [undefined, [], [{ ...t, periodo: '26B1' }]]) assert.deepEqual(ver(x), [null, null, '', '', '', null]);
+});
+const CARTAO = 'PathwayConnect 102\nReunião do PathwayConnect\nI\nQuarta-feira 19:00 - 20:00, (GMT-03:00) Brasília\nAna Souza and Rui Souza\n\nEditar Entrar na Reunião\nBrazil Virtual\nexemplo.zoom.us/j/123?pwd=segredo.1&uname=Aluno';
+test('a reunião colada do portal: dia, hora, fuso e link do Zoom', () => {
+  const e = entender(CARTAO); assert.deepEqual(e, { dia: 3, inicio: 1140, fim: 1200, fuso: -180, com: 'Ana Souza e Rui Souza', link: 'https://exemplo.zoom.us/j/123?pwd=segredo.1' });
+  const en = entender('Thursday 8:00 PM - 9:00 PM, (GMT-07:00) Mountain\nEdit Join'); assert.deepEqual([en.dia, en.inicio, en.fim, en.fuso, en.com, en.link], [4, 1200, 1260, -420, '', '']);
+  assert.equal(entender('Quinta-feira 20:00 - 21:00 (UTC-3)').fuso, -180); assert.equal(entender('Quinta-feira 20:00 - 21:00 (UTC-3)\nhttps://zoom.us.golpe.com/j/1').link, '');
+  for (const x of ['', null, 'oi', 'Quarta-feira', 'Quarta-feira 19:00 - 20:00', 'Quarta-feira 29:00 - 30:00 (GMT-3)', 'Quarta-feira 19:00 - 20:00 (GMT-3) zoom.us/signin']) assert.throws(() => entender(x));
+  const r = { ...e, de: '2027-01-04', ate: '2027-02-20' }, ver = quando => proximo(r, Date.parse(quando))?.inicio;
+  assert.equal(ver('2026-12-29T00:00:00Z'), '2027-01-06T22:00:00.000Z', 'só depois que o bloco começa'); assert.equal(ver('2027-01-06T22:59:00Z'), '2027-01-06T22:00:00.000Z', 'ainda acontecendo');
+  assert.equal(ver('2027-01-06T23:00:00Z'), '2027-01-13T22:00:00.000Z'); assert.equal(ver('2027-02-17T23:30:00Z'), undefined, 'o bloco acabou');
+  const noite = { ...r, dia: 3, inicio: 1410, fim: 30 }; assert.equal(proximo(noite, Date.parse('2027-01-07T03:10:00Z')).inicio, '2027-01-07T02:30:00.000Z', 'passa da meia-noite');
+});
+test('a reunião sobe para o topo a 24 horas dela, e o link não sai do disco', () => {
+  const portal = { ...PORTAL, materias: [...PORTAL.materias.slice(0, 2), { ...mat('PC102', 3, 0), periodo: '27B1' }] }, e = { portal, reuniao: ['2027-1'], encontro: { ...entender(CARTAO), de: '2027-01-04', ate: '2027-02-20' } };
+  const ver = quando => { const t = Date.parse(quando), r = resumo(e, t); assert.ok(!JSON.stringify([r, proximasAcoes(r, e, undefined, t)]).includes('zoom')); return proximasAcoes(r, e, undefined, t)[0]; };
+  assert.equal(ver('2027-01-05T20:00:00Z').tipo, 'emdia'); assert.deepEqual([ver('2027-01-05T23:00:00Z').tipo, ver('2027-01-05T23:00:00Z').agora], ['encontro', false]); assert.equal(ver('2027-01-06T22:30:00Z').agora, true); assert.equal(ver('2027-01-06T23:30:00Z').tipo, 'emdia');
 });
 test('o que fazer agora: a ordem, e nunca vazio', () => {
   const hoje = Date.parse('2026-12-29T00:00:00Z'), d = n => new Date(hoje - n * 864e5).toISOString();
@@ -152,6 +168,13 @@ test('o botão da página lê o portal e o Canvas, espera o login e só aceita p
   for (const [extra, aviso] of [[{ emailFechado: true }, /Entre no e-mail/], [{ email: { erro: 'mudou' } }, /Não consegui/]]) { const r = await rodar({ ...c, ...extra }); assert.match(r.email.aviso, aviso); assert.equal(r.leitura.erro, null); assert.equal(r.progresso.concluidos, 5); assert.equal(r.email.mensagens, undefined); assert.equal(log().at(-1), 'fechar 7'); }
   assert.equal(await post('/api/email', { ligado: false }), 200); assert.deepEqual((await estado()).email, { ligado: false }); assert.ok(!/espera|codigo": "[0-9a-f]{24}/.test(disco()), 'desligar apaga as conversas');
   assert.equal(await post('/api/abrir', { lugar: 'email' }), 200); assert.equal(log().at(-1), 'outlook');
+  // A reunião: sem matéria não guarda; com ela, a página sabe quando é e o link abre sem aparecer no que ela ou o chat leem.
+  assert.equal(await post('/api/encontro', { texto: CARTAO }), 400); assert.equal(await post('/api/abrir', { lugar: 'encontro' }), 400);
+  const cedo = new Date(Date.now() - 5 * 864e5).toISOString(), tarde = new Date(Date.now() + 30 * 864e5).toISOString();
+  await rodar({ logado: true, portal: PORTAL, canvas: { tipo: 'canvas', cursos: [{ ...canvas.cursos[0], codigo: 'PC102', inicio: cedo, fim: tarde }] } });
+  assert.equal(await post('/api/encontro', { texto: 'oi' }), 400); assert.equal(await post('/api/encontro', { texto: CARTAO }, { origin: 'http://127.0.0.1:1' }), 403); assert.equal(await post('/api/encontro', { texto: CARTAO }), 200);
+  const comReuniao = await estado(); assert.equal(comReuniao.encontro.temLink, true); assert.equal(comReuniao.encontro.com, 'Ana Souza e Rui Souza'); assert.ok(!/zoom|segredo/.test(JSON.stringify(comReuniao) + chat())); assert.ok(!chat().includes('Ana Souza'));
+  assert.equal(await post('/api/abrir', { lugar: 'encontro' }), 200); assert.equal(log().at(-1), 'abrir nova'); assert.equal(await post('/api/encontro', { apagar: true }), 200); assert.equal((await estado()).encontro, null); assert.ok(!disco().includes('zoom'));
   assert.equal(await post('/api/plano', { id: '../x' }), 400); assert.equal(await post('/api/plano', { id: 'desenvolvimento-de-software' }), 200); assert.equal((await estado()).progresso.comPlano, true);
   assert.equal(await post('/api/abrir', { lugar: 'https://x' }), 400); assert.equal(await post('/api/abrir', { lugar: 'portal' }), 200); assert.equal(await post('/api/abrir', { lugar: 'matricula' }), 200); assert.equal(log().at(-1), 'abrir nova');
 });

@@ -20,6 +20,9 @@ Tudo é só leitura: não envie tarefa, não faça matrícula, não pague e não
 
 `estado` traz em `acoes` o que a pessoa deve fazer agora, em ordem: comece por ela. Espera de resposta vem sem o nome de quem.
 
+A reunião acadêmica a pessoa cola na página, em **Sua reunião**. Se ela pedir a você, passe o cartão copiado (com o link do Zoom)
+pela entrada de `node cli.mjs reuniao`, nunca como argumento. `estado` mostra quando é a próxima, sem o link e sem com quem.
+
 O e-mail da faculdade aparece só na página, se a pessoa ligar a opção. `estado` não traz os e-mails, de propósito: não rode
 `coletar/email.js` nem tente ler a caixa dela; indique o botão **Abrir o e-mail**.
 
