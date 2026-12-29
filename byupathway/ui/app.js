@@ -4,13 +4,15 @@ const cred = n => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'crédito' : 'crédi
 const dia = iso => new Date(iso).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const SITUACAO = { feita: 'Concluída', agora: 'Em andamento', matriculada: 'Matrícula feita', falta: '' };
 
+/** "mar–abr de 2027": o bloco n fica nos meses 2n-1 e 2n. */
+const MESES = ['jan–fev', 'mar–abr', 'mai–jun', 'jul–ago', 'set–out', 'nov–dez'], meses = b => `${MESES[b.numero - 1]} de ${b.ano}`;
 const diaCerto = d => new Date(d).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 function etapa(e, proxima, m, aberta) {
   if (m) return etapaMatriculada(e, m, aberta);
   const li = el('li', e.estado), t = el('div', 'etapa');
   t.append(el('strong', '', e.nome));
   const parte = e.estado !== 'feita' && e.concluidos > 0 ? `${e.concluidos} de ${cred(e.creditos)}` : cred(e.creditos);
-  t.append(el('span', 'nota', [e.codigo, parte, e.nota && `nota ${e.nota}`].filter(Boolean).join(' · ')));
+  t.append(el('span', 'nota', [e.codigo, parte, e.nota && `nota ${e.nota}`, e.quando && meses(e.quando)].filter(Boolean).join(' · ')));
   li.append(t, el('span', 'situacao', proxima ? 'Próxima' : SITUACAO[e.estado]));
   if (proxima) li.classList.add('proxima');
   return li;
@@ -152,6 +154,11 @@ function pintar({ leitura, ...e }) {
   $('resta').textContent = [falta > 0 ? `Faltam ${cred(falta)}` : 'Você concluiu todos os créditos', fase >= 0 && `fase ${fase + 1} de ${p.fases.length}`].filter(Boolean).join(' · ');
   $('portal').hidden = p.portal === null;
   $('portal').textContent = p.portal === null ? '' : `O portal mostra ${p.portal.mostra} créditos nesta fase, mas são ${p.portal.certo}: ele soma duas vezes a matéria que você refez.`;
+  const v = p.previsao; $('previsao').hidden = !v;
+  if (v) {
+    $('previsao-fim').textContent = `Previsão de terminar o curso: ${meses(v.fim)}`;
+    $('ritmo').replaceChildren(...v.ritmos.map(n => { const o = el('option', '', `Até ${n} créditos`); o.value = n; return o; })); $('ritmo').value = v.ritmo;
+  }
   pintarAcoes(e.acoes);
   const a = $('agora'), depois = e.agora.length > 0; a.replaceChildren();
   if (depois) a.append(el('h2', '', 'Em andamento'), ...e.agora.map(materiaDeAgora), botaoAbrir('canvas', 'Abrir as aulas'));
@@ -165,7 +172,7 @@ function pintar({ leitura, ...e }) {
   $('fases').replaceChildren(...p.fases.map(f => {
     const li = el('li', f.estado), cab = el('div', 'fase');
     cab.append(el('strong', '', f.nome), el('span', 'situacao', f.estado === 'feita' ? 'Concluída' : f.estado === 'agora' ? 'Você está aqui' : ''));
-    if (f.total) cab.append(el('span', 'nota', `${f.concluidos.toLocaleString('pt-BR')} de ${cred(f.total)}`));
+    if (f.total) cab.append(el('span', 'nota', `${f.concluidos.toLocaleString('pt-BR')} de ${cred(f.total)}${f.quando ? ` · até ${meses(f.quando)}` : ''}`));
     if (!f.materias.length) { li.append(cab); return li; }
     const d = el('details'), s = el('summary'); s.append(cab); d.dataset.nome = f.nome; d.open = primeira ? f.estado === 'agora' : abertas.has(f.nome);
     const ul = el('ul'); ul.append(...f.materias.map(x => { const prox = !marcou && x.estado === 'falta'; if (prox) marcou = true; return etapa(x, prox, x.estado === 'matriculada' && e.matriculas.find(m => m.codigo === x.codigo), abertas.has(x.codigo)); }));
@@ -193,6 +200,7 @@ $('colar').addEventListener('submit', async ev => {
   if (!falha) { $('cartao').value = ''; colando = false; ultimo = ''; await carregar(); } else $('erro').scrollIntoView({ block: 'center' });
 });
 $('desistir').addEventListener('click', () => { colando = false; ultimo = ''; carregar(); });
+$('ritmo').addEventListener('change', ev => { ultimo = ''; agir(ev.target, '/api/ritmo', { creditos: Number(ev.target.value) }); });
 $('trocar').addEventListener('click', async () => { trocando = true; ultimo = ''; await carregar(); $('plano').focus(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) carregar(); });
 carregar();
