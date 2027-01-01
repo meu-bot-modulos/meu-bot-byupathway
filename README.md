@@ -1,5 +1,7 @@
 # meu-bot-byupathway
 
+[![MBP 1](https://img.shields.io/badge/MBP-1-2f6feb)](https://github.com/meu-bot-modulos/meu-bot-protocol)
+
 Módulo do meu-bot que vai ajudar estudantes da BYU-Pathway a ficar em dia e engajados na faculdade, usando o Navegador do app. Não é um produto oficial da BYU-Pathway nem da Igreja.
 
 A página mostra o caminho do início ao fim: créditos concluídos, cada etapa do programa, o próximo passo, a matéria em andamento e os prazos.
