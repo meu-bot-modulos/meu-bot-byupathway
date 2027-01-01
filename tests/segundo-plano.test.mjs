@@ -1,6 +1,6 @@
 // A agenda, as tarefas que entram sozinhas e a leitura em segundo plano. Dados inventados.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import vm from 'node:vm'; import { spawn, spawnSync } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-import { abertura, horaDeLer } from '../byupathway/agenda.mjs'; import { proximasAcoes, resumo } from '../byupathway/dados.mjs';
+import { abertura, horaDeLer } from '../byupathway/agenda.mjs'; import { avisosDoApp, proximasAcoes, resumo } from '../byupathway/dados.mjs';
 const R = fileURLToPath(new URL('..', import.meta.url)), H = 36e5, ms = Date.parse;
 const mat = (codigo, creditos, ganhos, periodo = '') => ({ codigo, nome: `Matéria ${codigo}`, creditos, ganhos, nota: ganhos ? 'A' : '', periodo });
 const PORTAL = { tipo: 'portal', programa: 'PathwayConnect', total: 4, concluidosNoPortal: 3, grupos: [{ nome: 'Program Specific Courses', necessarios: 4, concluidos: 3 }], materias: [mat('PC101', 3, 3), mat('PC102', 1, 0, '27B1')], eletivas: [], turmas: [{ codigo: 'PC102', periodo: '27B1', turma: '1', inicio: '2027-01-04', fim: '2027-02-20' }] };
@@ -79,5 +79,27 @@ test('em segundo plano: não espera login, não mostra erro, sai do site antes d
     // Navegador fechado: nada aparece, e há uma pausa até a próxima tentativa.
     por2({ fechado: true }); por({}); await espera(() => disco().depoisDe, 'a pausa'); assert.equal((await estado()).leitura.erro, null); assert.ok(ms(disco().depoisDe) > Date.now() + 20 * 60_000);
     por2({}); assert.equal(await post('/api/auto', { ligado: false }), 200); await new Promise(r => setTimeout(r, 150)); assert.deepEqual(log(), [], 'desligado não lê'); assert.equal(await post('/api/auto', { ligado: 1 }), 400);
+  } finally { p.kill(); fs.rmSync(b, { recursive: true, force: true }); }
+});
+
+test('avisos do app: Canvas aberto, prazo de 24 horas e aviso novo; id firme, três no máximo, sem dado pessoal', () => {
+  const avisar = (estado, t) => avisosDoApp(resumo(estado, ms(t)), estado, ms(t)), base = { portal: PORTAL, reuniao: ['2027-1'] };
+  assert.deepEqual(avisosDoApp(resumo({}), {}), []); assert.deepEqual(avisar(base, '2027-01-01T23:59:00Z'), [], 'antes de abrir');
+  const a = avisar(base, '2027-01-02T00:01:00Z'); assert.equal(a.length, 1); assert.match(a[0].texto, /O Canvas de Matéria PC102 abriu/);
+  const tarefas = [['Lição 1', '2027-01-10T05:00:00Z'], ['Lição 2', '2027-01-10T06:00:00Z'], ['Passou', '2027-01-09T00:00:00Z'], ['Longe', '2027-01-12T00:00:00Z']].map(([nome, prazo]) => ({ nome, prazo }));
+  const e = { ...base, vistos: ['PC102 2027-01-02'], conta: { saldo: 987, moeda: 'BRL', em: '2027-01-09T00:00:00Z' }, canvas: { fechados: 0, em: '2027-01-09T00:00:00Z', cursos: [aula({ tarefas, nota: 73, avisos: [{ titulo: 'Recado da Fulana', em: '2027-01-08T00:00:00Z', lido: false }] })] } };
+  const l = avisar(e, '2027-01-09T12:00:00Z'); assert.deepEqual(l.map(x => x.id.split(':')[0]), ['prazo', 'prazo', 'aviso']); assert.match(l[0].texto, /Lição 1/);
+  assert.deepEqual(avisar(e, '2027-01-09T18:00:00Z').map(x => x.id), l.map(x => x.id), 'o mesmo aviso mantém o id');
+  assert.doesNotMatch(JSON.stringify(l), /Fulana|987|73/); for (const x of l) assert.match(x.id, /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/);
+});
+
+test('avisos do app: só com o token, e o manifesto os declara', async () => {
+  assert.equal(JSON.parse(fs.readFileSync(path.join(R, 'modulos.json'), 'utf8')).modulos[0].avisos, true);
+  const b = fs.mkdtempSync(path.join(os.tmpdir(), 'byu-av-')), tok = path.join(b, 'token'), porta = 20000 + Math.floor(Math.random() * 20000); fs.writeFileSync(tok, 'segredo-de-teste');
+  const p = spawn(process.execPath, [path.join(R, 'byupathway/server.mjs')], { env: { ...process.env, PORTA: String(porta), MODULO_PAGINA_TOKEN: tok, BYUPATHWAY_DIR: path.join(b, 'dados') }, stdio: ['ignore', 'pipe', 'inherit'] });
+  try {
+    await new Promise(r => p.stdout.once('data', r)); const u = `http://127.0.0.1:${porta}/__meu-bot/avisos`;
+    assert.equal((await fetch(u)).status, 403);
+    const r = await fetch(u, { headers: { authorization: 'Bearer segredo-de-teste' } }); assert.equal(r.status, 200); assert.deepEqual(await r.json(), { avisos: [] });
   } finally { p.kill(); fs.rmSync(b, { recursive: true, force: true }); }
 });

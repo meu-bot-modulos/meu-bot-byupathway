@@ -26,6 +26,8 @@ As fases depois do PathwayConnect vêm do plano oficial do curso, em `byupathway
 
 **Atualizar sozinho (opcional, desligado no começo)**: com o Navegador aberto e o 🤖 ligado, o módulo lê o portal e o Canvas a cada 6 horas, e logo depois da hora em que o Canvas costuma abrir, numa aba em segundo plano que não muda a tela da pessoa. Se um site pede a senha, a leitura segue sem ele, a página mostra **Entre na sua conta para atualizar**, e esse site só volta a ser lido depois que a pessoa clicar em Atualizar e entrar. Antes de fechar a aba, o módulo sai do site: senão o app recarregaria as abas da pessoa no mesmo endereço, e um texto pela metade se perderia.
 
+**Avisar neste computador (opcional, desligado no começo)**: na ficha do módulo, no meu-bot. Com a página fechada, o app mostra um ponto na linha do módulo e uma notificação sem som em três casos: a matéria abriu no Canvas, um prazo vence nas próximas 24 horas ou há aviso novo da matéria. Sem notas, valores nem nomes de pessoas. Precisa de um meu-bot que já tenha os avisos de módulo; nos mais antigos, nada muda.
+
 **O Canvas abriu**: o bloco abre no Canvas no sábado antes das aulas, às 00:00 UTC (sexta à noite no Brasil). A tarefa entra em O que fazer agora pela data, sem clique nem leitura, e sai com **Já vi** ou quando os avisos estiverem lidos. Enquanto a matéria está fechada, a página diz isso.
 
 **Avisos, Programa e Tarefas**: a matéria em andamento tem os três botões, com os nomes do Canvas, e os prazos vêm pelas semanas dele. Dos avisos ficam o título, a data e se já foi lido; o texto só se lê no Canvas, e nada é marcado como lido.

@@ -264,3 +264,17 @@ export function proximasAcoes(r = resumo(), estado = ler(), nomes = new Map(), a
   const prazo = tarefas[0], m = certas[0];
   return [{ tipo: 'emdia', proximo: prazo ? { nome: prazo.nome, prazo: prazo.prazo } : m ? { nome: m.nome, inicio: m.inicio, bloco: m.bloco } : null }];
 }
+
+/**
+ * O que o meu-bot pode avisar com a página fechada (GET /__meu-bot/avisos; só se a pessoa marcou "Avisar neste computador" na ficha): a
+ * matéria que abriu, o prazo das próximas 24 horas e o aviso novo. O id é o mesmo enquanto o aviso for o mesmo, para não repetir. A
+ * notificação aparece até com a tela bloqueada: nada de nota, saldo, título de aviso ou nome de gente.
+ */
+export function avisosDoApp(r = resumo(), estado = ler(), agora = Date.now()) {
+  if (!r.progresso) return [];
+  const id = (tipo, x) => `${tipo}:${crypto.createHash('sha256').update(x).digest('hex').slice(0, 16)}`, acoes = proximasAcoes(r, estado, undefined, agora);
+  const abriu = acoes.filter(a => a.tipo === 'abriu').map(a => ({ id: id('abriu', a.chave), texto: `O Canvas de ${a.nome} abriu. Comece pelos avisos e pelo programa.` }));
+  const falta = t => Date.parse(t.prazo) - agora, prazos = r.agora.flatMap(c => c.tarefas.filter(t => falta(t) > 0 && falta(t) <= DIA).map(t => ({ ...t, curso: c.codigo }))).sort((a, b) => falta(a) - falta(b));
+  const novos = acoes.filter(a => a.tipo === 'aviso').map(a => ({ id: id('aviso', `${a.curso} ${a.em}`), texto: `Aviso novo em ${a.nome}.` }));
+  return [...abriu, ...prazos.map(t => ({ id: id('prazo', `${t.curso} ${t.nome} ${t.prazo}`), texto: `Vence em menos de 24 horas: ${t.nome}` })), ...novos].slice(0, 3);
+}
