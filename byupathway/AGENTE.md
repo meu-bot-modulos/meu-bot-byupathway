@@ -25,6 +25,9 @@ Tudo é só leitura: não envie tarefa, não faça matrícula, não pague e não
 O pagamento é da pessoa: `estado` pode trazer a ação `pagar`, sem o valor. Indique o botão **Abrir o pagamento** e não pague nem
 preencha cartão por ela.
 
+As ações `abriu`, `aviso` e `entrar` dizem que o Canvas da matéria abriu, que há aviso novo e que um site pediu a senha de novo. Os títulos
+dos avisos não vêm em `estado`: indique os botões **Avisos** e **Programa**. **Atualizar sozinho** é escolha da pessoa, na página: não ligue por ela.
+
 A reunião acadêmica a pessoa cola na página, em **Sua reunião**. Se ela pedir a você, passe o cartão copiado (com o link do Zoom)
 pela entrada de `node cli.mjs reuniao`, nunca como argumento. `estado` mostra quando é a próxima, sem o link e sem com quem.
 

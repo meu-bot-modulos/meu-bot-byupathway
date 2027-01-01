@@ -2,7 +2,7 @@
 // A reunião é a pessoa quem cola: o link dela fica só neste arquivo e não vai ao chat.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
 
-import { entender, proximo } from './encontro.mjs'; import { DEMORA, DIA, codigoDe, cruzar } from './espera.mjs'; import { RITMO, RITMOS, prever, ultimoBloco } from './previsao.mjs';
+import { abertura } from './agenda.mjs'; import { entender, proximo } from './encontro.mjs'; import { DEMORA, DIA, codigoDe, cruzar } from './espera.mjs'; import { RITMO, RITMOS, prever, ultimoBloco } from './previsao.mjs';
 
 const PASTA = process.env.BYUPATHWAY_DIR || path.join(os.homedir(), '.local/share/meu-bot-byupathway');
 const ARQ = path.join(PASTA, 'estado.json');
@@ -36,7 +36,7 @@ const LIMPAR = {
     if (![d.saldo, d.pendente].every(Number.isFinite)) throw new Error('A leitura da conta veio vazia.');
     return { moeda: texto(d.moeda, 6), saldo: d.saldo, pendente: numero(d.pendente), desconto: numero(d.desconto) };
   },
-  canvas: d => ({ cursos: lista(d.cursos, c => ({ nome: texto(c?.nome), codigo: texto(c?.codigo, 20), inicio: data(c?.inicio), fim: data(c?.fim), feitas: numero(c?.feitas), atividades: numero(c?.atividades), nota: nulo(c?.nota), conceito: texto(c?.conceito, 12), tarefas: lista(c?.tarefas, t => ({ nome: texto(t?.nome), prazo: data(t?.prazo) }), 12).filter(t => t.prazo) })) }),
+  canvas: d => ({ fechados: Math.floor(numero(d.fechados)), cursos: lista(d.cursos, c => ({ id: Number.isSafeInteger(c?.id) && c.id > 0 ? c.id : null, nome: texto(c?.nome), codigo: texto(c?.codigo, 20), inicio: data(c?.inicio), fim: data(c?.fim), feitas: numero(c?.feitas), atividades: numero(c?.atividades), nota: nulo(c?.nota), conceito: texto(c?.conceito, 12), avisos: Array.isArray(c?.avisos) ? lista(c.avisos, a => ({ titulo: texto(a?.titulo, 120), em: data(a?.em), lido: a?.lido === true }), 30) : null, tarefas: lista(c?.tarefas, t => ({ nome: texto(t?.nome), prazo: data(t?.prazo), semana: texto(t?.semana, 80) }), 200).filter(t => t.prazo) })) }),
 };
 
 /** Guarda uma leitura do Navegador. Aceita o texto puro da coleta ou o que a ferramenta devolve ({"resultado": "…"}). */
@@ -49,7 +49,7 @@ export function guardar(bruto) {
   if (!d || typeof d !== 'object') throw new Error('A leitura veio vazia.');
   if (d.erro) throw new Error(texto(d.erro, 300));
   if (!Object.hasOwn(LIMPAR, d.tipo)) throw new Error('A leitura precisa vir de coletar/portal.js, coletar/conta.js ou coletar/canvas.js.');
-  const estado = { ...ler(), [d.tipo]: { ...LIMPAR[d.tipo](d), em: new Date().toISOString() } };
+  const antes = ler(), estado = { ...antes, [d.tipo]: { ...LIMPAR[d.tipo](d), em: new Date().toISOString() }, entrar: (antes.entrar || []).filter(x => x !== d.tipo) };
   gravar(estado);
   return d.tipo;
 }
@@ -113,6 +113,26 @@ export function guardarReuniao(texto) {
 }
 /** "Já paguei": o lembrete some até a próxima leitura da conta, que diz se o portal já recebeu. */
 export function jaPaguei() { gravar({ ...ler(), pagoEm: new Date().toISOString() }); }
+/** "Já vi": a tarefa de olhar o Canvas da matéria que abriu some. */
+export function jaVi(chave) {
+  const estado = ler(), vistos = estado.vistos || [];
+  if (!proximasAcoes(resumo(estado), estado).some(a => a.tipo === 'abriu' && a.chave === chave)) throw new Error('Essa tarefa não está mais na lista.');
+  gravar({ ...estado, vistos: [...vistos, chave].slice(-20) });
+}
+/** Atualizar sozinho é escolha da pessoa e vem desligado. */
+export function escolherAuto(ligado) {
+  if (typeof ligado !== 'boolean') throw new Error('Escolha ligar ou desligar.');
+  gravar({ ...ler(), auto: ligado, depoisDe: null });
+}
+/** O que a leitura em segundo plano anota: os sites em que a pessoa precisa entrar de novo e a pausa até a próxima tentativa. */
+export function anotarAuto({ entrar, depoisDe }) { const e = ler(); gravar({ ...e, ...(entrar ? { entrar: [...new Set([...(e.entrar || []), ...entrar])] } : {}), depoisDe: depoisDe ?? null }); }
+export const faltaEntrar = () => ler().entrar || [];
+/** O que a agenda precisa saber. Com os dois sites pedindo login, não há o que ler até a pessoa entrar. */
+export function paraAgenda(e = ler(), agora = Date.now()) {
+  const ems = [e.portal?.em, e.canvas?.em].filter(Boolean).sort();
+  return { ligado: e.auto === true && (e.entrar || []).length < 2, ultima: ems.at(-1) || null, depoisDe: e.depoisDe || null, aberturas: (resumo(e, agora).matriculas || []).map(m => m.abre).filter(Boolean) };
+}
+export const cursoConhecido = id => (ler().canvas?.cursos || []).some(c => c.id === id);
 export function apagarReuniao() { const { encontro, ...resto } = ler(); gravar(resto); }
 export const linkDaReuniao = () => ler().encontro?.link || '';
 const nomeBloco = b => `${b.ano}-${b.numero}`;
@@ -146,7 +166,8 @@ export function resumo(estado = ler(), agora = Date.now()) {
   const matriculas = matriculadas.map(m => {
     const antes = todas.findLast(x => feita(x) && chave(x.codigo) === chave(m.codigo)), futuro = cursos.find(c => chave(c.codigo) === chave(m.codigo) && c.inicio && Date.parse(c.inicio) > agora);
     const t = p.turmas?.find(x => chave(x.codigo) === chave(m.codigo) && x.periodo === m.periodo);
-    return { nome: m.nome, codigo: chave(m.codigo), creditos: m.creditos, bloco: bloco(m.periodo), inicio: t?.inicio || futuro?.inicio || null, fim: t?.fim || futuro?.fim || null, mudarAte: t?.mudarAte || null, turma: t?.turma || '', instrutor: (t?.instrutor || '').split(', ').reverse().join(' '), horario: /\d/.test(t?.horario || '') ? t.horario : '', repetida: antes ? { nota: antes.nota } : null };
+    const inicio = t?.inicio || futuro?.inicio || null;
+    return { nome: m.nome, codigo: chave(m.codigo), creditos: m.creditos, bloco: bloco(m.periodo), inicio, abre: inicio && abertura(inicio), fim: t?.fim || futuro?.fim || null, mudarAte: t?.mudarAte || null, turma: t?.turma || '', instrutor: (t?.instrutor || '').split(', ').reverse().join(' '), horario: /\d/.test(t?.horario || '') ? t.horario : '', repetida: antes ? { nota: antes.nota } : null };
   });
 
   // Matéria refeita aparece duas vezes como concluída, e o portal soma as duas. Ela vale uma vez só.
@@ -194,8 +215,9 @@ export function resumo(estado = ler(), agora = Date.now()) {
   const proxima = fases.flatMap(f => f.materias).find(m => m.estado === 'falta') || null;
   return {
     progresso: { nome: plano?.nome || p.programa, comPlano: Boolean(plano), total: somar(fases, f => f.total), concluidos: somar(fases, f => f.concluidos), portal: corrigir ? { mostra: p.concluidosNoPortal, certo: atual.concluidos } : null, fases, previsao: fim && { fim, ritmo, ritmos: RITMOS, adiantar: estado.adiantar === true } },
-    agora: aberto.map(({ inicio, ...c }) => ({ ...c, tarefas: c.tarefas.map(t => ({ ...t, atrasada: Date.parse(t.prazo) < agora })) })),
+    agora: aberto.map(c => ({ ...c, tarefas: c.tarefas.map(t => ({ ...t, atrasada: Date.parse(t.prazo) < agora })) })),
     matriculas, encontro: verEncontro(estado.encontro, agora), reuniao: noPathwayConnect, // no PathwayConnect a reunião acadêmica é obrigatória
+    fechados: estado.canvas?.fechados || 0, auto: estado.auto === true, entrar: estado.entrar || [],
     conta: estado.conta || null, blocoDesde: aberto.map(c => c.inicio).sort()[0] || null,
     planos: cursosComPlano, plano: estado.plano ?? null, proxima, em: p.em, canvasEm: estado.canvas?.em || null,
   };
@@ -214,10 +236,20 @@ function verEncontro(e, agora) {
 export function proximasAcoes(r = resumo(), estado = ler(), nomes = new Map(), agora = Date.now()) {
   if (!r.progresso) return [];
   const acoes = [], certas = r.matriculas.filter(m => !m.repetida);
+  if (r.entrar.length) acoes.push({ tipo: 'entrar', onde: r.entrar });
   for (const m of r.matriculas) if (m.repetida) acoes.push({ tipo: 'repetida', nome: m.nome, codigo: m.codigo, nota: m.repetida.nota, certa: r.proxima && !certas.length ? { nome: r.proxima.nome, codigo: r.proxima.codigo } : null });
   if (r.encontro && Date.parse(r.encontro.inicio) - agora <= DIA) acoes.push({ tipo: 'encontro', ...r.encontro, agora: Date.parse(r.encontro.inicio) <= agora });
   const tarefas = r.agora.flatMap(c => c.tarefas).sort((a, b) => Date.parse(a.prazo) - Date.parse(b.prazo)), urgentes = tarefas.filter(t => Date.parse(t.prazo) - agora <= 3 * DIA);
   if (urgentes.length) acoes.push({ tipo: 'tarefa', ...urgentes[0], outras: urgentes.length - 1 });
+  // O Canvas abriu. Pela data do bloco, sem esperar leitura; se uma leitura feita depois da hora ainda viu a matéria fechada, espera a próxima.
+  const novas = [], recente = abre => Date.parse(abre) <= agora && agora - Date.parse(abre) < 14 * DIA, chaveDe = (codigo, abre) => `${codigo} ${abre.slice(0, 10)}`;
+  for (const m of certas) if (m.abre && recente(m.abre) && !(r.fechados && Date.parse(r.canvasEm) > Date.parse(m.abre))) novas.push({ tipo: 'abriu', nome: m.nome, chave: chaveDe(m.codigo, m.abre), curso: null });
+  for (const x of r.agora) { const abre = x.inicio && abertura(x.inicio); if (abre && recente(abre) && !(x.avisos?.length && x.avisos.every(a => a.lido))) novas.push({ tipo: 'abriu', nome: x.nome, chave: chaveDe(chave(x.codigo), abre), curso: x.id ?? null }); }
+  const abriu = novas.filter(a => !estado.vistos?.includes(a.chave)); acoes.push(...abriu);
+  for (const x of r.agora) {
+    const nao = (x.avisos || []).filter(a => !a.lido).sort((a, b) => Date.parse(b.em) - Date.parse(a.em));
+    if (nao.length && !abriu.some(a => a.curso === x.id)) acoes.push({ tipo: 'aviso', nome: x.nome, curso: x.id, titulo: nao[0].titulo, em: nao[0].em, outros: nao.length - 1 });
+  }
   // Saldo a pagar; ou, se a conta não foi lida desde que o bloco começou, o lembrete de conferir. "Já paguei" cala os dois.
   const c = r.conta, lida = Date.parse(c?.em) || 0, pago = Date.parse(estado.pagoEm) || 0, desde = Date.parse(r.blocoDesde) || Infinity;
   if (c?.saldo > 0 && pago < lida) acoes.push({ tipo: 'pagar', valor: c.saldo, moeda: c.moeda });

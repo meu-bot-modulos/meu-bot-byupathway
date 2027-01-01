@@ -2,7 +2,7 @@
 //   pelo meu-bot: o instalar.sh sobe com MODULO_PAGINA_TOKEN e PORTA
 //   sozinho:      node byupathway/server.mjs
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url';
-import { apagarReuniao, dispensar, escolherAdiantar, escolherEmail, escolherPlano, escolherRitmo, escolheuReuniao, guardarReuniao, jaPaguei, ler, proximasAcoes, resumo } from './dados.mjs'; import { abrir, cancelar, comecar, email, nomes, situacao } from './leitura.mjs';
+import { apagarReuniao, dispensar, escolherAdiantar, escolherAuto, escolherEmail, escolherPlano, escolherRitmo, escolheuReuniao, guardarReuniao, jaPaguei, jaVi, ler, proximasAcoes, resumo } from './dados.mjs'; import { abrir, cancelar, comecar, email, nomes, situacao, vigiar } from './leitura.mjs';
 
 const UI = path.join(path.dirname(fileURLToPath(import.meta.url)), 'ui');
 const PORTA = Number(process.env.PORTA || 8895), TOKEN_ARQ = process.env.MODULO_PAGINA_TOKEN || '';
@@ -25,6 +25,8 @@ const ACOES = {
   '/api/ritmo': c => escolherRitmo(c.creditos),
   '/api/adiantar': c => escolherAdiantar(c.sim),
   '/api/email': c => escolherEmail(c.ligado),
+  '/api/auto': c => escolherAuto(c.ligado),
+  '/api/vi': c => jaVi(c.chave),
   '/api/dispensar': c => dispensar(c.codigo),
   '/api/reuniao': () => escolheuReuniao(),
   '/api/paguei': () => jaPaguei(),
@@ -63,4 +65,4 @@ const servidor = http.createServer(async (req, res) => {
   } catch (e) { console.log('ERRO', e.message); json(res, 500, { erro: e.message }); }
 });
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(0));
-servidor.listen(PORTA, '127.0.0.1', () => console.log(`BYU-Pathway em http://127.0.0.1:${PORTA}`));
+servidor.listen(PORTA, '127.0.0.1', () => { vigiar(); console.log(`BYU-Pathway em http://127.0.0.1:${PORTA}`); });

@@ -6,7 +6,7 @@
       "id": "byupathway",
       "rotulo": "BYU-Pathway",
       "descricao": "Para estudantes da BYU-Pathway ficarem em dia com a faculdade: o caminho do início ao fim, quanto falta, a matrícula, a matéria de agora, os prazos, o pagamento, os e-mails novos e sempre o que fazer agora.",
-      "versao": "0.9.0",
+      "versao": "0.10.0",
       "pasta": "byupathway",
       "instalar": "instalar.sh",
       "desinstalar": "desinstalar.sh",
@@ -24,6 +24,9 @@
         "paraQue": "Ajudar o estudante a ficar em dia e engajado na BYU-Pathway.",
         "cuidados": [
           "Quem entra na conta é você, no Navegador do meu-bot. O módulo não pede nem guarda a senha.",
+          "Projeto independente, feito para estudantes: não é um produto oficial da BYU-Pathway Worldwide nem da Igreja.",
+          "Atualizar sozinho vem desligado. Ligado, o módulo lê o portal e o Canvas a cada 6 horas, em segundo plano, com o Navegador aberto. Se o site pedir a senha, ele para e espera você entrar.",
+          "Dos avisos da matéria, o módulo lê o título, a data e se você já leu. Não marca nada como lido, e os títulos não passam ao agente.",
           "O módulo só lê. Matrícula, tarefas e pagamentos continuam no site da BYU-Pathway.",
           "Do pagamento, o módulo lê só o saldo e as cobranças pendentes. Ele nunca paga, não lê cartão e não passa os valores ao agente.",
           "O e-mail da faculdade só é lido se você ligar a opção na página. O módulo vê quantos são novos, o assunto e quem enviou, e para quem você escreveu nos últimos 14 dias, para lembrar de quem falta resposta. Nomes e assuntos não são guardados nem passam ao agente. Ele não abre, não responde e não apaga mensagens.",

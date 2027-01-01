@@ -19,6 +19,7 @@
   <p id="erro" class="erro" role="alert" hidden></p>
   <div class="pe"><button id="ler" type="button" hidden></button><p id="quando" class="nota"></p></div>
   <p id="dica" class="nota" hidden>Antes, abra o Navegador do meu-bot e ligue o 🤖. O módulo só lê: a sua senha não passa por ele.</p>
+  <div id="sozinho" hidden><label class="marca"><input id="auto" type="checkbox"><span>Atualizar sozinho</span></label><p class="nota">A cada 6 horas, com o Navegador aberto, o módulo lê o portal e o Canvas em segundo plano, sem mudar a sua tela. Se a faculdade pedir a senha, ele para e avisa aqui.</p></div>
   <section id="fazer" hidden aria-label="O que fazer agora"></section>
   <section id="agora" hidden></section>
   <section id="pagamento" hidden><h2>Pagamento</h2><div id="conta"></div></section>
@@ -44,4 +45,5 @@
     <div class="linha"><select id="plano"></select><button class="leve">Escolher</button></div>
   </form>
   <section id="caminho" hidden><h2>Seu caminho</h2><p id="portal" class="nota" hidden></p><div id="previsao" hidden><p><strong id="previsao-fim"></strong></p><label for="ritmo">Quanto fazer por bloco</label><select id="ritmo"></select><label class="marca"><input id="adiantar" type="checkbox"><span>Adiantar matérias da fase seguinte</span></label><p class="nota">As datas são aproximadas: contam seis blocos por ano, sem pausa e passando em tudo. Pré-requisitos e o limite de créditos podem mudar a ordem. Antes de adiantar, veja com o seu mentor se o portal aceita.</p></div><ol id="fases"></ol><button id="trocar" class="leve" type="button" hidden>Trocar de curso</button></section>
+  <p id="rodape" class="nota">Projeto independente, feito para estudantes. Não é um produto oficial da BYU-Pathway Worldwide nem da Igreja. Vale sempre o que está no portal e no Canvas.</p>
 </main><script src="app.js"></script></body></html>
