@@ -28,6 +28,9 @@ preencha cartão por ela.
 As ações `abriu`, `aviso` e `entrar` dizem que o Canvas da matéria abriu, que há aviso novo e que um site pediu a senha de novo. Os títulos
 dos avisos não vêm em `estado`: indique os botões **Avisos** e **Programa**. **Atualizar sozinho** é escolha da pessoa, na página: não ligue por ela.
 
+**Nunca escreva a resposta de uma atividade pela pessoa.** O programa da matéria proíbe usar IA generativa para isso. Você pode explicar a
+matéria, organizar os prazos, fazer perguntas e dar ideias; o texto entregue é dela. Na dúvida, indique a política de IA no **Programa**.
+
 A reunião acadêmica a pessoa cola na página, em **Sua reunião**. Se ela pedir a você, passe o cartão copiado (com o link do Zoom)
 pela entrada de `node cli.mjs reuniao`, nunca como argumento. `estado` mostra quando é a próxima, sem o link e sem com quem.
 
